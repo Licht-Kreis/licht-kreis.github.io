@@ -31,6 +31,8 @@ class Content(HTMLParser):
    elif raw.startswith(('pbs.twimg.com/','video.twimg.com/')): u='https://'+raw
    elif raw.startswith(('media/','ext_tw_video_thumb/','amplify_video_thumb/','tweet_video_thumb/')): u='https://pbs.twimg.com/'+raw
   if re.search(r'\.(mp4|webm|m3u8)(?:[?&#]|$)',unquote(u).lower()): t='video'
+  if urlparse(u).path in ('','/'): return
+  if t=='image' and re.search(r'/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/',u): t='video-thumbnail'
   if u.startswith(('https://','http://')) and not any(m['url']==u for m in self.media):self.media.append(dict(url=u,type=t,poster=urljoin(self.base,poster) if poster else None))
 def fetch(pair):
  name,account=pair; base=f'https://nitter.netbub.com/{account}/rss'; req=urllib.request.Request(base,headers={'User-Agent':'LichtKreisRSS/1.0'})
@@ -52,6 +54,14 @@ def fetch(pair):
   out.append(dict(id=hashlib.sha256((name+guid).encode()).hexdigest()[:24],channel=name,title=title,text=''.join(parser.text).strip() or title,link=link,date=item.findtext('pubDate',''),media=parser.media,metrics=metrics))
  if not out:raise ValueError('No RSS items returned')
  return out
+def normalize(post):
+ media=[]
+ for m in post.get('media',[]):
+  if urlparse(m['url']).path in ('','/'): continue
+  if m['type']=='image' and re.search(r'/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/',m['url']): m['type']='video-thumbnail'
+  media.append(m)
+ post['media']=media
+ return post
 old=json.loads(path.read_text()) if path.exists() else {'posts':[]}; posts={p['id']:p for p in old['posts']}; errors=[]; successes=0
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
  jobs={pool.submit(fetch,p):p[0] for p in FEEDS.items()}
@@ -64,5 +74,5 @@ from email.utils import parsedate_to_datetime
 def date(p):
  try:return parsedate_to_datetime(p['date']).timestamp()
  except:return 0
-result=dict(updated=datetime.datetime.now(datetime.timezone.utc).isoformat() if successes else old.get('updated'),posts=sorted(posts.values(),key=date,reverse=True)[:1200],errors=errors)
+result=dict(updated=datetime.datetime.now(datetime.timezone.utc).isoformat() if successes else old.get('updated'),posts=sorted((normalize(p) for p in posts.values()),key=date,reverse=True)[:1200],errors=errors)
 path.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8')
