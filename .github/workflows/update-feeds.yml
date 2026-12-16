@@ -1,14 +1,13 @@
-
 name: Update intelligence archive
 
 on:
   push:
     branches: [main]
     paths-ignore:
-      - 'archive/feeds.json'
+      - "archive/feeds.json"
   workflow_dispatch:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: "17,47 * * * *"
 
 permissions:
   contents: write
@@ -45,10 +44,51 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: "3.x"
 
-      - name: Retrieve and parse RSS feeds
-        run: python scripts/update_feeds.py
+      - name: Retrieve and validate RSS feeds
+        env:
+          PYTHONUNBUFFERED: "1"
+          LK_ENRICH_LIMIT: "12"
+        run: |
+          echo "=== Repository revision ==="
+          git log -1 --format="%H %s"
+
+          echo "=== Parser checksum ==="
+          sha256sum scripts/update_feeds.py
+
+          echo "=== Parser version verification ==="
+          grep -nE 'def enrich|api.fxtwitter.com|tweet_id|LK_ENRICH_LIMIT' scripts/update_feeds.py
+
+          echo "=== Running archive parser ==="
+          python -u scripts/update_feeds.py
+
+          echo "=== Archive validation ==="
+          python - <<'PY'
+          import json
+          from collections import Counter
+
+          with open("archive/feeds.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          posts = data["posts"]
+          media = Counter(
+              m.get("type", "unknown")
+              for p in posts
+              for m in p.get("media", [])
+          )
+
+          print("Updated:", data.get("updated"))
+          print("Total posts:", len(posts))
+          print("Posts with tweet IDs:", sum(bool(p.get("tweet_id")) for p in posts))
+          print("Posts with metrics:", sum(bool(p.get("metrics")) for p in posts))
+          print("Enrichment attempts:", sum(bool(p.get("enrichment")) for p in posts))
+          print("Media distribution:", dict(media))
+          print("RSS errors:", data.get("errors", []))
+
+          if posts and not all(p.get("tweet_id") for p in posts):
+              raise SystemExit("ERROR: Missing normalized tweet IDs")
+          PY
 
       - name: Commit updated archive
         run: |
