@@ -139,14 +139,20 @@ def date(p):
  try:return parsedate_to_datetime(p['date']).timestamp()
  except Exception:return 0
 
+def fetch_channel(n,a):
+ raw=get(BASE+a+'/rss');root=ET.fromstring(raw);avatar=media(root.findtext('./channel/image/url'))
+ return parse(n,raw),avatar['url'] if avatar and urlparse(avatar['url']).hostname=='pbs.twimg.com' else None
+
 def main():
- old=json.loads(PATH.read_text(encoding='utf-8')) if PATH.exists() else {'posts':[]};posts={};errors=[];success=0
+ old=json.loads(PATH.read_text(encoding='utf-8')) if PATH.exists() else {'posts':[]};posts={};errors=[];success=0;channels=old.get('channels',{})
  for p in old['posts']:posts[key(p)]=merge(posts.get(key(p)),p)
  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-  jobs={pool.submit(lambda n,a:parse(n,get(BASE+a+'/rss')),n,a):n for n,a in FEEDS.items()}
+  jobs={pool.submit(fetch_channel,n,a):n for n,a in FEEDS.items()}
   for job,n in jobs.items():
    try:
-    for p in job.result():posts[key(p)]=merge(posts.get(key(p)),p)
+    parsed,avatar=job.result()
+    if avatar:channels[n]={'avatar':avatar}
+    for p in parsed:posts[key(p)]=merge(posts.get(key(p)),p)
     success+=1
    except Exception as e:errors.append(n+': unavailable');print(n,repr(e))
  items=sorted(posts.values(),key=date,reverse=True)[:1200]
@@ -154,6 +160,6 @@ def main():
  for p in pending[:max(0,min(30,int(os.getenv('LK_ENRICH_LIMIT','12'))))]:
   enrich(p);time.sleep(.5)
  print(f'Archive 3.4: {len(items)} posts, {len(pending)} eligible for enrichment, {success}/{len(FEEDS)} feeds successful')
- result=dict(updated=now().isoformat() if success else old.get('updated'),posts=items,errors=errors)
+ result=dict(updated=now().isoformat() if success else old.get('updated'),posts=items,errors=errors,channels=channels)
  tmp=PATH.with_suffix('.tmp');tmp.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');tmp.replace(PATH)
 if __name__=='__main__':main()
