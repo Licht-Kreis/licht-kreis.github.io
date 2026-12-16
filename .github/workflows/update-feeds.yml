@@ -1,41 +1,74 @@
+
 name: Update intelligence archive
+
 on:
   push:
     branches: [main]
-    paths-ignore: ['archive/feeds.json']
+    paths-ignore:
+      - 'archive/feeds.json'
   workflow_dispatch:
   schedule:
     - cron: '17,47 * * * *'
+
 permissions:
   contents: write
   pages: write
   id-token: write
+
 concurrency:
   group: intelligence-archive
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python scripts/update_feeds.py
-      - run: |
+
+      - name: Retrieve and parse RSS feeds
+        run: python scripts/update_feeds.py
+
+      - name: Commit updated archive
+        run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add archive/feeds.json
-          git diff --cached --quiet || (git commit -m 'Refresh intelligence archive' && git push)
-      - uses: actions/configure-pages@v5
-      - run: |
+
+          if git diff --cached --quiet; then
+            echo "No new archive changes."
+          else
+            git commit -m 'Refresh intelligence archive'
+            git push origin main
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare website
+        run: |
           mkdir -p /tmp/lk-site
           cp index.html style.css script.js licht-kreis-mark.svg .nojekyll /tmp/lk-site/
           cp -r .well-known archive /tmp/lk-site/
-      - uses: actions/upload-pages-artifact@v3
+
+      - name: Upload website artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/lk-site
-      - uses: actions/deploy-pages@v4
+
+      - name: Deploy website
+        uses: actions/deploy-pages@v4
         id: deployment
