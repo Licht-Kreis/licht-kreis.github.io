@@ -44,3 +44,17 @@
 .footer-motto,.copyright{font-size:10px}
 @media(max-width:850px){.nav-link{font-size:11px}.github-link{font-size:0}.social-name{font-size:13px}.social-handle{font-size:10px}}
 @media(max-width:620px){.topbar{min-height:70px}.wordmark{font-size:10px}.nav-link{font-size:9px}.eyebrow{font-size:10px;line-height:1.6;flex-wrap:wrap}.hero__description{font-size:15px;max-width:330px}.discover{font-size:10px}.hero__meta{font-size:8px}.section-note{font-size:14px}.card-topline,.card-footer{font-size:9px}.identity-subtitle{font-size:10px}.social-link{grid-template-columns:32px 1fr 1.2fr 16px;gap:9px;min-height:60px}.social-name{font-size:13px}.social-handle{font-size:9px}.social-icon{width:29px;height:29px}.elsewhere__right>p{font-size:14px}.organization-link strong{font-size:12px}.organization-link small{font-size:10px}.footer-motto,.copyright{font-size:9px}}
+
+/* Operatives branding — scoped to landing page */
+.operative-stage{position:relative;padding:clamp(18px,3vw,44px);border:1px solid #ffffff24;border-radius:16px;background:linear-gradient(180deg,rgba(8,10,17,.18),rgba(8,10,17,.68)),url("branding/The_Foundation_Members.png") center top/cover no-repeat;overflow:hidden;}
+.operative-stage .identity-grid{gap:clamp(14px,2vw,26px);padding-top:clamp(80px,14vw,220px);align-items:stretch;}
+.operative-stage .identity-card{display:flex;flex-direction:column;min-width:0;padding:clamp(16px,2vw,30px);border-radius:12px;background:linear-gradient(145deg,rgba(12,16,27,.67),rgba(9,11,17,.83));backdrop-filter:blur(5px);transform-style:flat;}
+.operative-stage .identity-card:hover{background:linear-gradient(145deg,rgba(12,16,27,.72),rgba(9,11,17,.86));}
+.operative-art{position:relative;margin:14px 0 0;aspect-ratio: 2.39;overflow:hidden;border:1px solid #ffffff25;border-radius:7px;background:#111522;}
+.operative-art img{width:100%;height:100%;display:block;object-fit:contain;}
+.operative-art figcaption{position:absolute;bottom:0;right:0;padding:7px 10px;background:#080b14cc;color:#e0d0a7;font:10px var(--mono);letter-spacing:.12em;}
+.operative-stage .identity-title{margin:20px 0 0;gap:12px;}.operative-stage .identity-title h3{font-size:clamp(30px,3.4vw,46px);}
+.operative-name{margin:4px 0 12px;color:#e2e4ea;font-size:clamp(16px,1.6vw,21px);font-weight:500;}
+.operative-stage .identity-subtitle{margin:0 0 20px;color:#c2c4cc;line-height:1.6;}.operative-stage .card-topline,.operative-stage .card-footer,.operative-stage .social-handle{color:#b6bac5;}.operative-stage .card-footer{margin-top:auto;padding-top:17px;}.operative-stage .link-list{margin-bottom:20px;}.operative-stage .social-link{grid-template-columns:32px minmax(0,1fr) minmax(0,1.2fr) 16px;gap:8px;}.operative-stage .social-handle{overflow-wrap:anywhere;}.operative-stage .social-name{font-size:14px;}
+@media(max-width:1000px){.operative-stage .social-link{grid-template-columns:30px minmax(0,1fr) 16px;}.operative-stage .social-handle{display:none;}}
+@media(max-width:620px){.operative-stage{padding:12px;background-size:auto 420px;background-color:#0b0e17;}.operative-stage .identity-grid{padding-top:120px;}.operative-stage .social-link{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 16px;}.operative-stage .social-handle{display:block;}.operative-stage .identity-card{padding:16px;}}
