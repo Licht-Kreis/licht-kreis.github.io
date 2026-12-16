@@ -11,7 +11,7 @@ THUMB=re.compile(r'/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)
 VIDEO=re.compile(r'\.(?:mp4|webm|m3u8)(?:[?&#]|$)',re.I)
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 def get(url):
- with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'LichtKreisArchive/3.2','Accept':'*/*'}),timeout=12) as r:
+ with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'LichtKreisArchive/3.4','Accept':'*/*'}),timeout=12) as r:
   data=r.read(8_000_001)
   if len(data)>8_000_000: raise ValueError('Response too large')
   return data
@@ -111,6 +111,8 @@ def enrich(p):
    if m and urlparse(m['url']).hostname=='video.twimg.com' and VIDEO.search(m['url']):videos.append(m)
   for k in ('likes','replies','retweets','quotes','views'):
    if type(t.get(k)) is int:metrics[k]=t[k]
+  avatar=(t.get('author') or {}).get('avatar_url')
+  if avatar and urlparse(avatar).hostname=='pbs.twimg.com':p['avatar']=avatar
   provider='FxTwitter'
  except Exception as e:print('FxTwitter',tid,type(e).__name__)
  if not videos and any(m['type']=='video-thumbnail' for m in p['media']):
@@ -130,8 +132,7 @@ def enrich(p):
 
 def due(p):
  if not p.get('tweet_id'):return False
- if p.get('metrics') and not any(m['type']=='video-thumbnail' for m in p['media']):return False
- try:return (now()-datetime.datetime.fromisoformat(p['enrichment']['attempted'])).total_seconds()>86400
+ try:return (now()-datetime.datetime.fromisoformat(p['enrichment']['attempted'])).total_seconds()>(86400 if not p.get('metrics') or any(m['type']=='video-thumbnail' for m in p['media']) else 7*86400)
  except (KeyError,ValueError,TypeError):return True
 
 def date(p):
@@ -149,9 +150,10 @@ def main():
     success+=1
    except Exception as e:errors.append(n+': unavailable');print(n,repr(e))
  items=sorted(posts.values(),key=date,reverse=True)[:1200]
- pending=sorted((p for p in items if due(p)),key=lambda p:not any(m['type']=='video-thumbnail' for m in p['media']))
+ pending=sorted((p for p in items if due(p)),key=lambda p:(not any(m['type']=='video-thumbnail' for m in p['media']),bool(p.get('metrics')),p.get('enrichment',{}).get('attempted','')))
  for p in pending[:max(0,min(30,int(os.getenv('LK_ENRICH_LIMIT','12'))))]:
   enrich(p);time.sleep(.5)
+ print(f'Archive 3.4: {len(items)} posts, {len(pending)} eligible for enrichment, {success}/{len(FEEDS)} feeds successful')
  result=dict(updated=now().isoformat() if success else old.get('updated'),posts=items,errors=errors)
  tmp=PATH.with_suffix('.tmp');tmp.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');tmp.replace(PATH)
 if __name__=='__main__':main()
