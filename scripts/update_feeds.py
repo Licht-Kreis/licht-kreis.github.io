@@ -11,7 +11,7 @@ THUMB=re.compile(r'/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)
 VIDEO=re.compile(r'\.(?:mp4|webm|m3u8)(?:[?&#]|$)',re.I)
 def now(): return datetime.datetime.now(datetime.timezone.utc)
 def get(url, timeout=12):
- with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'LichtKreisArchive/3.4.2','Accept':'*/*'}),timeout=timeout) as r:
+ with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'LichtKreisArchive/3.5','Accept':'*/*'}),timeout=timeout) as r:
   data=r.read(8_000_001)
   if len(data)>8_000_000: raise ValueError('Response too large')
   return data
@@ -140,7 +140,7 @@ def date(p):
  except Exception:return 0
 
 def providers():
- values=[BASE]+os.getenv('LK_RSS_FALLBACKS','').split(',')
+ values=[BASE]+os.getenv('LK_RSS_FALLBACKS','https://xitter.cf/').split(',')
  return list(dict.fromkeys(v.strip().rstrip('/')+'/' for v in values if urlparse(v.strip()).scheme=='https' and urlparse(v.strip()).hostname and not urlparse(v.strip()).username and not urlparse(v.strip()).query and not urlparse(v.strip()).fragment))[:3]
 
 def fetch_channel(n,a,base):
@@ -167,7 +167,9 @@ def main():
     try:
      parsed,avatar=fetch_channel(n,a,base)
      if avatar:channels.setdefault(n,{})['avatar']=avatar
-     for p in parsed:posts[key(p)]=merge(posts.get(key(p)),p)
+     for p in parsed:
+      p['rss_provider']=base
+      posts[key(p)]=merge(posts.get(key(p)),p)
      success+=1;last_success=now().isoformat();h.update(status='ok',last_success=last_success,provider=base,error=None);print(n,base,len(parsed),'posts');break
     except Exception as e:
      msg=f'HTTP {e.code} {e.reason}' if isinstance(e,urllib.error.HTTPError) else f'{type(e).__name__}: {e}'
@@ -184,7 +186,7 @@ def main():
  pending=sorted((p for p in items if due(p)),key=lambda p:(not any(m['type']=='video-thumbnail' for m in p['media']),bool(p.get('metrics')),p.get('enrichment',{}).get('attempted','')))
  for p in pending[:max(0,min(30,int(os.getenv('LK_ENRICH_LIMIT','12'))))]:
   enrich(p);last_enrichment=now().isoformat();time.sleep(.5)
- print(f'Archive 3.4.2: {len(items)} posts, {len(pending)} eligible for enrichment, {success}/{len(FEEDS)} feeds successful')
+ print(f'Archive 3.5: {len(items)} posts, {len(pending)} eligible for enrichment, {success}/{len(FEEDS)} feeds successful')
  result=dict(updated=now().isoformat(),posts=items,errors=errors,channels=channels,rss_health=health,last_rss_success=last_success,last_enrichment=last_enrichment,provider_cooldowns={b:t for b,t in cooldowns.items() if t>now().timestamp() and b in providers()})
  tmp=PATH.with_suffix('.tmp');tmp.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');tmp.replace(PATH)
 if __name__=='__main__':main()
