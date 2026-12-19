@@ -24,15 +24,41 @@ const sectionObserver = new IntersectionObserver(entries => {
 }, { rootMargin: '-35% 0px -55% 0px' });
 sections.forEach(section => sectionObserver.observe(section));
 
-// Gentle pointer response on large screens; disabled for touch and reduced-motion users.
+// Gentle 3D pointer tilt on large screens; caches layout rect and batches via rAF.
 if (window.matchMedia('(pointer:fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.querySelectorAll('[data-tilt]').forEach(card => {
+    let rect = null;
+    let rafId = null;
+    let nextX = 0;
+    let nextY = 0;
+
+    const updateRect = () => {
+      rect = card.getBoundingClientRect();
+    };
+
+    card.addEventListener('pointerenter', updateRect, { passive: true });
     card.addEventListener('pointermove', event => {
-      const rect = card.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - .5;
-      const y = (event.clientY - rect.top) / rect.height - .5;
-      card.style.transform = `perspective(900px) rotateX(${y * -2.2}deg) rotateY(${x * 2.2}deg) translateY(-3px)`;
-    });
-    card.addEventListener('pointerleave', () => card.style.transform = '');
+      if (!rect) updateRect();
+      nextX = (event.clientX - rect.left) / rect.width - 0.5;
+      nextY = (event.clientY - rect.top) / rect.height - 0.5;
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        card.style.transform = `perspective(900px) rotateX(${nextY * -2.2}deg) rotateY(${nextX * 2.2}deg) translateY(-3px)`;
+        rafId = null;
+      });
+    }, { passive: true });
+
+    const clearRect = () => { rect = null; };
+    window.addEventListener('resize', clearRect, { passive: true });
+    window.addEventListener('scroll', clearRect, { passive: true });
+
+    card.addEventListener('pointerleave', () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      rect = null;
+      card.style.transform = '';
+    }, { passive: true });
   });
 }
