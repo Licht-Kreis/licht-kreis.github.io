@@ -1,192 +1,639 @@
-"""RSS discovery and bounded, best-effort FxTwitter/Nitter enrichment."""
-import json, hashlib, re, datetime, pathlib, urllib.request, os, time, urllib.error
-from html.parser import HTMLParser
-from urllib.parse import urljoin, unquote, urlparse
-from email.utils import parsedate_to_datetime
+"""RSS discovery, monthly sharding, and bounded FxTwitter/Nitter enrichment."""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+import json
+import os
+import pathlib
+import re
+import time
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
-FEEDS={'ReCadence':'ReCadence_EN','Ananta':'Ananta_EN','Miresi':'Miresi_en','NTE':'NTE_GL'}
-BASE='https://nitter.netbub.com/'
-PATH=pathlib.Path('archive/feeds.json')
-THUMB=re.compile(r'/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/')
-VIDEO=re.compile(r'\.(?:mp4|webm|m3u8)(?:[?&#]|$)',re.I)
-def now(): return datetime.datetime.now(datetime.timezone.utc)
-def get(url, timeout=12):
- with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'LichtKreisArchive/3.5','Accept':'*/*'}),timeout=timeout) as r:
-  data=r.read(8_000_001)
-  if len(data)>8_000_000: raise ValueError('Response too large')
-  return data
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+from urllib.parse import unquote, urljoin, urlparse
 
-def safe(u,base=BASE):
- u=urljoin(base,u or '')
- return u if urlparse(u).scheme=='https' and urlparse(u).hostname else None
+FEEDS = {
+    "ReCadence": "ReCadence_EN",
+    "Ananta": "Ananta_EN",
+    "Miresi": "Miresi_en",
+    "NTE": "NTE_GL",
+}
+BASE_PROVIDER = "https://nitter.netbub.com/"
+ARCHIVE_PATH = pathlib.Path("archive/feeds.json")
+HISTORY_DIR = pathlib.Path("archive/history")
 
-def media(u,t='image',poster=None,base=BASE):
- u=safe(u,base)
- if not u:return None
- p=urlparse(u)
- if p.hostname in {urlparse(b).hostname for b in providers()} and p.path.startswith('/pic/'):
-  raw=unquote(p.path[5:]); raw=raw if raw.startswith('https://') else 'https://'+raw if raw.startswith(('pbs.twimg.com/','video.twimg.com/')) else 'https://pbs.twimg.com/'+raw
-  if urlparse(raw).hostname in ('pbs.twimg.com','video.twimg.com'):u=raw
- if urlparse(u).path in ('','/'):return None
- if VIDEO.search(u):t='video'
- elif THUMB.search(u):t='video-thumbnail'
- return dict(url=u,type=t,poster=safe(poster,base) if poster else None)
+THUMB_RE = re.compile(
+    r"/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/"
+)
+VIDEO_RE = re.compile(r"\.(?:mp4|webm|m3u8)(?:[?&#]|$)", re.IGNORECASE)
+STATUS_RE = re.compile(r"/([^/]+)/status/(\d+)")
 
-def unique(items):
- return list({m['url']:m for m in items if m}.values())
-class Content(HTMLParser):
- def __init__(self,base):
-  super().__init__();self.base=base;self.main=self.bucket();self.quotes=[];self.depth=0;self.skip=0;self.anchor=None;self.poster=None
- @staticmethod
- def bucket():return dict(parts=[],media=[],links=[])
- @property
- def b(self):return self.quotes[-1] if self.depth else self.main
- def handle_starttag(self,tag,attrs):
-  a=dict(attrs)
-  if tag in ('script','style'):self.skip+=1
-  if self.skip:return
-  if tag=='blockquote':
-   if not self.depth:self.quotes.append(self.bucket())
-   self.depth+=1
-  if tag in ('p','br','div','hr'):self.b['parts'].append('\n')
-  if tag=='a' and a.get('href'):
-   self.anchor={'url':safe(a['href'],self.base),'label':''}
-   if VIDEO.search(a['href']):self.b['media'].append(media(a['href'],'video',base=self.base))
-  if tag=='video':self.poster=a.get('poster')
-  if tag in ('img','video','source'):
-   u=a.get('data-src') or a.get('src')
-   if u:self.b['media'].append(media(u,'image' if tag=='img' else 'video',self.poster if tag!='img' else None,self.base))
- def handle_endtag(self,tag):
-  if tag in ('script','style'):self.skip=max(0,self.skip-1)
-  if self.skip:return
-  if tag=='a' and self.anchor:
-   if self.anchor['url'] and self.anchor['label'].strip():self.b['links'].append(self.anchor)
-   self.anchor=None
-  if tag=='blockquote':self.depth=max(0,self.depth-1)
-  if tag in ('p','div'):self.b['parts'].append('\n')
-  if tag=='video':self.poster=None
- def handle_data(self,s):
-  if not self.skip:
-   self.b['parts'].append(s)
-   if self.anchor:self.anchor['label']+=s
- def finish(self,b):return dict(text=re.sub(r'\n{3,}','\n\n',''.join(b['parts'])).strip(),media=unique(b['media']),links=b['links'])
-def identity(link):
- m=re.search(r'/([^/]+)/status/(\d+)',urlparse(link).path)
- return (m[1],m[2]) if m else ('','')
-def key(p):return (p['channel'],identity(p.get('link',''))[1] or p['id'])
-def parse(name,raw,base=BASE):
- root=ET.fromstring(raw);out=[]
- for item in root.findall('./channel/item'):
-  link=item.findtext('link','');title=item.findtext('title','');guid=item.findtext('guid') or link or title;author,tid=identity(link)
-  c=Content(base);c.feed(item.findtext('description',''));b=c.finish(c.main)
-  for e in item.iter():
-   if e.tag.split('}')[-1] in ('enclosure','content','thumbnail') and e.get('url'):
-    mime=e.get('type','');typ='video' if mime.startswith('video/') or e.get('medium')=='video' else 'image';b['media'].append(media(e.get('url'),typ,base=base))
-  b['media']=unique(b['media']);b['text']=b['text'] or title
-  out.append(dict(id=hashlib.sha256((name+guid).encode()).hexdigest()[:24],channel=name,title=title,link=link,date=item.findtext('pubDate',''),author=item.findtext('{http://purl.org/dc/elements/1.1/}creator') or author,tweet_id=tid,quotes=[c.finish(q) for q in c.quotes],metrics={},**b))
- if not out:raise ValueError('Empty RSS')
- return out
+MAX_RESPONSE_BYTES = 8_000_000
+MAX_TOTAL_POSTS = 1200
 
-def normalize(p):
- p['media']=unique(media(m.get('url'),m.get('type','image'),m.get('poster')) for m in p.get('media',[]));p['tweet_id']=identity(p.get('link',''))[1];return p
 
-def merge(old,new):
- if not old:return normalize(new)
- result={**old,**new,'id':old['id'],'metrics':{**old.get('metrics',{}),**new.get('metrics',{})}}
- # Retain recovered streams even when RSS only supplies thumbnails.
- result['media']=unique(new.get('media',[])+[m for m in old.get('media',[]) if m.get('type')=='video']) or old.get('media',[])
- if any(m.get('type')=='video' for m in result['media']):
-  posters={m.get('poster') for m in result['media'] if m.get('type')=='video'}
-  result['media']=[m for m in result['media'] if m.get('type')!='video-thumbnail' or m.get('url') not in posters]
- return normalize(result)
+def now_utc() -> datetime.datetime:
+    return datetime.datetime.now(datetime.timezone.utc)
 
-def enrich(p):
- author,tid=identity(p.get('link',''));videos=[];metrics={};provider=None
- if not tid:return
- try:
-  data=json.loads(get(f'https://api.fxtwitter.com/{author}/status/{tid}'));t=data.get('tweet') or {}
-  if str(t.get('id'))!=tid:raise ValueError('Unexpected tweet ID')
-  for v in (t.get('media') or {}).get('videos',[]):
-   u=v.get('url');m=media(u,'video',v.get('thumbnail_url')) if u else None
-   if m and urlparse(m['url']).hostname=='video.twimg.com' and VIDEO.search(m['url']):videos.append(m)
-  for k in ('likes','replies','retweets','quotes','views'):
-   if type(t.get(k)) is int:metrics[k]=t[k]
-  avatar=(t.get('author') or {}).get('avatar_url')
-  if avatar and urlparse(avatar).hostname=='pbs.twimg.com':p['avatar']=avatar
-  provider='FxTwitter'
- except Exception as e:print('FxTwitter',tid,type(e).__name__)
- if not videos and any(m['type']=='video-thumbnail' for m in p['media']):
-  try:
-   # Only accept streams explicitly present in the individual Nitter page.
-   c=Content(BASE);c.feed(get(BASE+author+'/status/'+tid).decode('utf-8','replace'))
-   candidates=[m for m in unique(c.main['media']) if m['type']=='video' and urlparse(m['url']).hostname in ('video.twimg.com','nitter.netbub.com')]
-   # Avoid assigning unrelated thread videos: require matching media ID from RSS poster.
-   ids={m['url'].split('/')[4] for m in p['media'] if THUMB.search(m['url']) and len(m['url'].split('/'))>4}
-   videos=[m for m in candidates if any('/'+i+'/' in unquote(m['url']) for i in ids)]
-   if videos:provider='Nitter HTML'
-  except Exception as e:print('Nitter HTML',tid,type(e).__name__)
- if videos:
-  p['media']=unique([m for m in p['media'] if m['type']!='video-thumbnail']+videos) if len(videos)>=sum(m['type']=='video-thumbnail' for m in p['media']) else unique(p['media']+videos)
- p.setdefault('metrics',{}).update(metrics)
- p['enrichment']={'attempted':now().isoformat(),'provider':provider}
 
-def due(p):
- if not p.get('tweet_id'):return False
- try:return (now()-datetime.datetime.fromisoformat(p['enrichment']['attempted'])).total_seconds()>(86400 if not p.get('metrics') or any(m['type']=='video-thumbnail' for m in p['media']) else 7*86400)
- except (KeyError,ValueError,TypeError):return True
+def fetch_url(url: str, timeout: int = 12) -> bytes:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "LichtKreisArchive/4.0", "Accept": "*/*"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        data = response.read(MAX_RESPONSE_BYTES + 1)
+    if len(data) > MAX_RESPONSE_BYTES:
+        raise ValueError("Response too large")
+    return data
 
-def date(p):
- try:return parsedate_to_datetime(p['date']).timestamp()
- except Exception:return 0
 
-def providers():
- values=[BASE]+os.getenv('LK_RSS_FALLBACKS','https://xitter.cf/').split(',')
- return list(dict.fromkeys(v.strip().rstrip('/')+'/' for v in values if urlparse(v.strip()).scheme=='https' and urlparse(v.strip()).hostname and not urlparse(v.strip()).username and not urlparse(v.strip()).query and not urlparse(v.strip()).fragment))[:3]
+def providers() -> list[str]:
+    fallbacks = os.getenv("LK_RSS_FALLBACKS", "https://xitter.cf/").split(",")
+    candidates = [BASE_PROVIDER, *fallbacks]
+    cleaned: list[str] = []
+    for raw in candidates:
+        value = raw.strip()
+        if not value:
+            continue
+        parsed = urlparse(value)
+        if (
+            parsed.scheme == "https"
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.query
+            and not parsed.fragment
+        ):
+            normalized = value.rstrip("/") + "/"
+            if normalized not in cleaned:
+                cleaned.append(normalized)
+    return cleaned[:3]
 
-def fetch_channel(n,a,base):
- raw=get(base+a+'/rss',timeout=25);root=ET.fromstring(raw);avatar=media(root.findtext('./channel/image/url'),base=base)
- return parse(n,raw,base),avatar['url'] if avatar and urlparse(avatar['url']).hostname=='pbs.twimg.com' else None
 
-def retry_delay(e):
- value=e.headers.get('Retry-After','') if e.headers else ''
- try:return max(60,int(value))
- except ValueError:
-  try:return max(60,int((parsedate_to_datetime(value)-now()).total_seconds()))
-  except Exception:return 3600
+def safe_url(raw: str | None, base: str = BASE_PROVIDER) -> str | None:
+    joined = urljoin(base, raw or "")
+    parsed = urlparse(joined)
+    return joined if parsed.scheme == "https" and parsed.hostname else None
 
-def main():
- old=json.loads(PATH.read_text(encoding='utf-8')) if PATH.exists() else {'posts':[]};posts={};errors=[];success=0;channels=old.get('channels',{});health=old.get('rss_health',{});cooldowns=old.get('provider_cooldowns',{});last_success=old.get('last_rss_success');last_enrichment=old.get('last_enrichment');last_request=0
- for p in old['posts']:posts[key(p)]=merge(posts.get(key(p)),p)
- for n,a in FEEDS.items():
-  h=health.setdefault(n,{});failures=[];h['last_attempt']=now().isoformat();h['status']='unavailable'
-  for base in providers():
-   if cooldowns.get(base,0)>now().timestamp():
-    failures.append(urlparse(base).hostname+': cooldown until '+datetime.datetime.fromtimestamp(cooldowns[base],datetime.timezone.utc).isoformat());continue
-   for attempt in range(2):
-    time.sleep(max(0,3-(time.monotonic()-last_request)));last_request=time.monotonic()
+
+def normalize_media(
+    raw_url: str | None,
+    media_type: str = "image",
+    poster: str | None = None,
+    base: str = BASE_PROVIDER,
+) -> dict | None:
+    url = safe_url(raw_url, base)
+    if not url:
+        return None
+    parsed = urlparse(url)
+    provider_hosts = {urlparse(b).hostname for b in providers()}
+    if parsed.hostname in provider_hosts and parsed.path.startswith("/pic/"):
+        raw = unquote(parsed.path[5:])
+        if raw.startswith("https://"):
+            target = raw
+        elif raw.startswith(("pbs.twimg.com/", "video.twimg.com/")):
+            target = "https://" + raw
+        else:
+            target = "https://pbs.twimg.com/" + raw
+        if urlparse(target).hostname in ("pbs.twimg.com", "video.twimg.com"):
+            url = target
+    if urlparse(url).path in ("", "/"):
+        return None
+    if VIDEO_RE.search(url):
+        media_type = "video"
+    elif THUMB_RE.search(url):
+        media_type = "video-thumbnail"
+    return {
+        "url": url,
+        "type": media_type,
+        "poster": safe_url(poster, base) if poster else None,
+    }
+
+
+def unique_media(items) -> list[dict]:
+    return list({m["url"]: m for m in items if m}.values())
+
+
+class ContentParser(HTMLParser):
+    """Extract text, links, media, and top-level blockquotes from RSS HTML."""
+
+    def __init__(self, base: str) -> None:
+        super().__init__()
+        self.base = base
+        self.main = self._new_bucket()
+        self.quotes: list[dict] = []
+        self.depth = 0
+        self.skip = 0
+        self.anchor: dict | None = None
+        self.poster: str | None = None
+
+    @staticmethod
+    def _new_bucket() -> dict:
+        return {"parts": [], "media": [], "links": []}
+
+    @property
+    def _bucket(self) -> dict:
+        return self.quotes[-1] if self.depth else self.main
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        attr = dict(attrs)
+        if tag in ("script", "style"):
+            self.skip += 1
+        if self.skip:
+            return
+        if tag == "blockquote":
+            if not self.depth:
+                self.quotes.append(self._new_bucket())
+            self.depth += 1
+        if tag in ("p", "br", "div", "hr"):
+            self._bucket["parts"].append("\n")
+        if tag == "a" and attr.get("href"):
+            self.anchor = {"url": safe_url(attr["href"], self.base), "label": ""}
+            if VIDEO_RE.search(attr["href"]):
+                self._bucket["media"].append(
+                    normalize_media(attr["href"], "video", base=self.base)
+                )
+        if tag == "video":
+            self.poster = attr.get("poster")
+        if tag in ("img", "video", "source"):
+            src = attr.get("data-src") or attr.get("src")
+            if src:
+                self._bucket["media"].append(
+                    normalize_media(
+                        src,
+                        "image" if tag == "img" else "video",
+                        self.poster if tag != "img" else None,
+                        self.base,
+                    )
+                )
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("script", "style"):
+            self.skip = max(0, self.skip - 1)
+        if self.skip:
+            return
+        if tag == "a" and self.anchor:
+            if self.anchor["url"] and self.anchor["label"].strip():
+                self._bucket["links"].append(self.anchor)
+            self.anchor = None
+        if tag == "blockquote":
+            self.depth = max(0, self.depth - 1)
+        if tag in ("p", "div"):
+            self._bucket["parts"].append("\n")
+        if tag == "video":
+            self.poster = None
+
+    def handle_data(self, data: str) -> None:
+        if not self.skip:
+            self._bucket["parts"].append(data)
+            if self.anchor:
+                self.anchor["label"] += data
+
+    def finish(self, bucket: dict) -> dict:
+        text = re.sub(r"\n{3,}", "\n\n", "".join(bucket["parts"])).strip()
+        return {
+            "text": text,
+            "media": unique_media(bucket["media"]),
+            "links": bucket["links"],
+        }
+
+
+def parse_identity(link: str) -> tuple[str, str]:
+    match = STATUS_RE.search(urlparse(link or "").path)
+    return (match.group(1), match.group(2)) if match else ("", "")
+
+
+def post_key(post: dict) -> tuple[str, str]:
+    return (post["channel"], parse_identity(post.get("link", ""))[1] or post["id"])
+
+
+def parse_feed(channel_name: str, raw: bytes, base: str = BASE_PROVIDER) -> list[dict]:
+    root = ET.fromstring(raw)
+    items: list[dict] = []
+    for item in root.findall("./channel/item"):
+        link = item.findtext("link", "")
+        title = item.findtext("title", "")
+        guid = item.findtext("guid") or link or title
+        author, tweet_id = parse_identity(link)
+
+        parser = ContentParser(base)
+        parser.feed(item.findtext("description", ""))
+        body = parser.finish(parser.main)
+
+        for elem in item.iter():
+            tag = elem.tag.split("}")[-1]
+            if tag in ("enclosure", "content", "thumbnail") and elem.get("url"):
+                mime = elem.get("type", "")
+                m_type = (
+                    "video"
+                    if mime.startswith("video/") or elem.get("medium") == "video"
+                    else "image"
+                )
+                body["media"].append(normalize_media(elem.get("url"), m_type, base=base))
+
+        body["media"] = unique_media(body["media"])
+        body["text"] = body["text"] or title
+        items.append(
+            {
+                "id": hashlib.sha256((channel_name + guid).encode()).hexdigest()[:24],
+                "channel": channel_name,
+                "title": title,
+                "link": link,
+                "date": item.findtext("pubDate", ""),
+                "author": item.findtext("{http://purl.org/dc/elements/1.1/}creator")
+                or author,
+                "tweet_id": tweet_id,
+                "quotes": [parser.finish(q) for q in parser.quotes],
+                "metrics": {},
+                **body,
+            }
+        )
+    if not items:
+        raise ValueError("Empty RSS feed")
+    return items
+
+
+def normalize_post(post: dict) -> dict:
+    post["media"] = unique_media(
+        normalize_media(m.get("url"), m.get("type", "image"), m.get("poster"))
+        for m in post.get("media", [])
+    )
+    post["tweet_id"] = parse_identity(post.get("link", ""))[1]
+    return post
+
+
+def merge_post(old: dict | None, new: dict) -> dict:
+    if not old:
+        return normalize_post(new)
+    merged = {
+        **old,
+        **new,
+        "id": old["id"],
+        "metrics": {**old.get("metrics", {}), **new.get("metrics", {})},
+    }
+    # Retain recovered video streams even when RSS only supplies thumbnails.
+    merged["media"] = unique_media(
+        new.get("media", [])
+        + [m for m in old.get("media", []) if m.get("type") == "video"]
+    ) or old.get("media", [])
+    if any(m.get("type") == "video" for m in merged["media"]):
+        posters = {m.get("poster") for m in merged["media"] if m.get("type") == "video"}
+        merged["media"] = [
+            m
+            for m in merged["media"]
+            if m.get("type") != "video-thumbnail" or m.get("url") not in posters
+        ]
+    return normalize_post(merged)
+
+
+def retry_delay(err: urllib.error.HTTPError) -> int:
+    value = err.headers.get("Retry-After", "") if err.headers else ""
     try:
-     parsed,avatar=fetch_channel(n,a,base)
-     if avatar:channels.setdefault(n,{})['avatar']=avatar
-     for p in parsed:
-      p['rss_provider']=base
-      posts[key(p)]=merge(posts.get(key(p)),p)
-     success+=1;last_success=now().isoformat();h.update(status='ok',last_success=last_success,provider=base,error=None);print(n,base,len(parsed),'posts');break
-    except Exception as e:
-     msg=f'HTTP {e.code} {e.reason}' if isinstance(e,urllib.error.HTTPError) else f'{type(e).__name__}: {e}'
-     failures.append(urlparse(base).hostname+': '+msg);print(n,base,msg)
-     if isinstance(e,urllib.error.HTTPError) and e.code in (403,429):
-      cooldowns[base]=now().timestamp()+retry_delay(e);break
-     transient=isinstance(e,(TimeoutError,urllib.error.URLError)) and (not isinstance(e,urllib.error.HTTPError) or e.code in (500,502,503,504))
-     if attempt==0 and transient:time.sleep(4);continue
-     break
-   if h['status']=='ok':break
-  if h['status']!='ok':
-   h['error']='; '.join(failures);errors.append(n+': '+h['error'])
- items=sorted(posts.values(),key=date,reverse=True)[:1200]
- pending=sorted((p for p in items if due(p)),key=lambda p:(not any(m['type']=='video-thumbnail' for m in p['media']),bool(p.get('metrics')),p.get('enrichment',{}).get('attempted','')))
- for p in pending[:max(0,min(30,int(os.getenv('LK_ENRICH_LIMIT','12'))))]:
-  enrich(p);last_enrichment=now().isoformat();time.sleep(.5)
- print(f'Archive 3.5: {len(items)} posts, {len(pending)} eligible for enrichment, {success}/{len(FEEDS)} feeds successful')
- result=dict(updated=now().isoformat(),posts=items,errors=errors,channels=channels,rss_health=health,last_rss_success=last_success,last_enrichment=last_enrichment,provider_cooldowns={b:t for b,t in cooldowns.items() if t>now().timestamp() and b in providers()})
- tmp=PATH.with_suffix('.tmp');tmp.write_text(json.dumps(result,ensure_ascii=False),encoding='utf-8');tmp.replace(PATH)
-if __name__=='__main__':main()
+        return max(60, int(value))
+    except ValueError:
+        try:
+            return max(60, int((parsedate_to_datetime(value) - now_utc()).total_seconds()))
+        except Exception:
+            return 3600
+
+
+def enrich_post(post: dict, cooldowns: dict[str, float]) -> bool:
+    """Enrich metrics and video URLs. Returns True if FxTwitter rate-limited us."""
+    author, tweet_id = parse_identity(post.get("link", ""))
+    if not tweet_id:
+        return False
+
+    videos: list[dict] = []
+    metrics: dict[str, int] = {}
+    used_provider: str | None = None
+    rate_limited = False
+
+    if cooldowns.get("fxtwitter", 0) <= now_utc().timestamp():
+        try:
+            raw = fetch_url(f"https://api.fxtwitter.com/{author}/status/{tweet_id}")
+            payload = json.loads(raw)
+            tweet = payload.get("tweet") or {}
+            if str(tweet.get("id")) != tweet_id:
+                raise ValueError("Unexpected tweet ID")
+            for video in (tweet.get("media") or {}).get("videos", []):
+                url = video.get("url")
+                item = (
+                    normalize_media(url, "video", video.get("thumbnail_url"))
+                    if url
+                    else None
+                )
+                if (
+                    item
+                    and urlparse(item["url"]).hostname == "video.twimg.com"
+                    and VIDEO_RE.search(item["url"])
+                ):
+                    videos.append(item)
+            for metric_key in ("likes", "replies", "retweets", "quotes", "views"):
+                val = tweet.get(metric_key)
+                if type(val) is int:
+                    metrics[metric_key] = val
+            avatar = (tweet.get("author") or {}).get("avatar_url")
+            if avatar and urlparse(avatar).hostname == "pbs.twimg.com":
+                post["avatar"] = avatar
+            used_provider = "FxTwitter"
+        except urllib.error.HTTPError as err:
+            print(f"FxTwitter {tweet_id}: HTTP {err.code} {err.reason}")
+            if err.code in (403, 429):
+                cooldowns["fxtwitter"] = now_utc().timestamp() + retry_delay(err)
+                rate_limited = True
+        except Exception as err:
+            print(f"FxTwitter {tweet_id}: {type(err).__name__}: {err}")
+
+    # Fall back to the post's recorded RSS provider first, then configured providers.
+    has_thumb = any(m["type"] == "video-thumbnail" for m in post["media"])
+    if not videos and has_thumb:
+        fallback_bases: list[str] = []
+        recorded = post.get("rss_provider")
+        if recorded and recorded in providers():
+            fallback_bases.append(recorded)
+        for base in providers():
+            if base not in fallback_bases:
+                fallback_bases.append(base)
+        allowed_hosts = {"video.twimg.com", *(urlparse(b).hostname for b in fallback_bases)}
+        thumb_ids = {
+            m["url"].split("/")[4]
+            for m in post["media"]
+            if THUMB_RE.search(m["url"]) and len(m["url"].split("/")) > 4
+        }
+
+        for base in fallback_bases:
+            if cooldowns.get(base, 0) > now_utc().timestamp():
+                continue
+            try:
+                html_bytes = fetch_url(f"{base}{author}/status/{tweet_id}")
+                parser = ContentParser(base)
+                parser.feed(html_bytes.decode("utf-8", "replace"))
+                candidates = [
+                    m
+                    for m in unique_media(parser.main["media"])
+                    if m["type"] == "video" and urlparse(m["url"]).hostname in allowed_hosts
+                ]
+                videos = [
+                    m
+                    for m in candidates
+                    if any(f"/{mid}/" in unquote(m["url"]) for mid in thumb_ids)
+                ]
+                if videos:
+                    used_provider = f"Nitter HTML ({urlparse(base).hostname})"
+                    break
+            except urllib.error.HTTPError as err:
+                print(f"Nitter HTML {tweet_id} ({base}): HTTP {err.code} {err.reason}")
+                if err.code in (403, 429):
+                    cooldowns[base] = now_utc().timestamp() + retry_delay(err)
+            except Exception as err:
+                print(f"Nitter HTML {tweet_id} ({base}): {type(err).__name__}: {err}")
+
+    if videos:
+        thumb_count = sum(m["type"] == "video-thumbnail" for m in post["media"])
+        if len(videos) >= thumb_count:
+            post["media"] = unique_media(
+                [m for m in post["media"] if m["type"] != "video-thumbnail"] + videos
+            )
+        else:
+            post["media"] = unique_media(post["media"] + videos)
+
+    post.setdefault("metrics", {}).update(metrics)
+    post["enrichment"] = {
+        "attempted": now_utc().isoformat(),
+        "provider": used_provider,
+    }
+    return rate_limited
+
+
+def is_enrichment_due(post: dict) -> bool:
+    if not post.get("tweet_id"):
+        return False
+    try:
+        attempted = datetime.datetime.fromisoformat(post["enrichment"]["attempted"])
+        age = (now_utc() - attempted).total_seconds()
+        needs_retry = not post.get("metrics") or any(
+            m["type"] == "video-thumbnail" for m in post["media"]
+        )
+        return age > (86400 if needs_retry else 7 * 86400)
+    except (KeyError, ValueError, TypeError):
+        return True
+
+
+def post_timestamp(post: dict) -> float:
+    try:
+        return parsedate_to_datetime(post["date"]).timestamp()
+    except Exception:
+        return 0.0
+
+
+def post_month(post: dict) -> str:
+    ts = post_timestamp(post)
+    if ts <= 0:
+        return "unknown"
+    return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m")
+
+
+def fetch_channel(channel_name: str, handle: str, base: str) -> tuple[list[dict], str | None]:
+    raw = fetch_url(f"{base}{handle}/rss", timeout=25)
+    root = ET.fromstring(raw)
+    avatar_item = normalize_media(root.findtext("./channel/image/url"), base=base)
+    avatar_url = (
+        avatar_item["url"]
+        if avatar_item and urlparse(avatar_item["url"]).hostname == "pbs.twimg.com"
+        else None
+    )
+    return parse_feed(channel_name, raw, base), avatar_url
+
+
+def load_existing_posts() -> tuple[dict, list[dict]]:
+    snapshot = (
+        json.loads(ARCHIVE_PATH.read_text(encoding="utf-8"))
+        if ARCHIVE_PATH.exists()
+        else {"posts": []}
+    )
+    all_posts = list(snapshot.get("posts", []))
+    if HISTORY_DIR.exists():
+        for shard in sorted(HISTORY_DIR.glob("*.json")):
+            try:
+                shard_data = json.loads(shard.read_text(encoding="utf-8"))
+                all_posts.extend(shard_data.get("posts", []))
+            except Exception as err:
+                print(f"Warning: could not read {shard}: {err}")
+    return snapshot, all_posts
+
+
+def write_json_atomic(path: pathlib.Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(path)
+
+
+def main() -> None:
+    old, existing_posts = load_existing_posts()
+    posts: dict[tuple[str, str], dict] = {}
+    for p in existing_posts:
+        k = post_key(p)
+        posts[k] = merge_post(posts.get(k), p)
+
+    errors: list[str] = []
+    success_count = 0
+    channels = old.get("channels", {})
+    health = old.get("rss_health", {})
+    cooldowns: dict[str, float] = dict(old.get("provider_cooldowns", {}))
+    last_rss_success = old.get("last_rss_success")
+    last_enrichment = old.get("last_enrichment")
+    last_request = 0.0
+
+    active_providers = providers()
+    for channel_name, handle in FEEDS.items():
+        ch_health = health.setdefault(channel_name, {})
+        provider_stats = ch_health.setdefault("providers", {})
+        failures: list[str] = []
+        ch_health["last_attempt"] = now_utc().isoformat()
+        ch_health["status"] = "unavailable"
+
+        for base in active_providers:
+            host = urlparse(base).hostname or base
+            p_stat = provider_stats.setdefault(host, {})
+            p_stat["last_attempt"] = now_utc().isoformat()
+
+            if cooldowns.get(base, 0) > now_utc().timestamp():
+                until = datetime.datetime.fromtimestamp(
+                    cooldowns[base], datetime.timezone.utc
+                ).isoformat()
+                msg = f"cooldown until {until}"
+                p_stat.update(status="cooldown", error=msg)
+                failures.append(f"{host}: {msg}")
+                continue
+
+            for attempt in range(2):
+                elapsed = time.monotonic() - last_request
+                if elapsed < 3:
+                    time.sleep(3 - elapsed)
+                last_request = time.monotonic()
+                try:
+                    parsed, avatar = fetch_channel(channel_name, handle, base)
+                    if avatar:
+                        channels.setdefault(channel_name, {})["avatar"] = avatar
+                    for p in parsed:
+                        p["rss_provider"] = base
+                        k = post_key(p)
+                        posts[k] = merge_post(posts.get(k), p)
+                    now_iso = now_utc().isoformat()
+                    success_count += 1
+                    last_rss_success = now_iso
+                    p_stat.update(status="ok", last_success=now_iso, error=None)
+                    ch_health.update(
+                        status="ok",
+                        last_success=now_iso,
+                        provider=base,
+                        error=None,
+                    )
+                    print(f"{channel_name} {base} {len(parsed)} posts")
+                    break
+                except Exception as err:
+                    if isinstance(err, urllib.error.HTTPError):
+                        msg = f"HTTP {err.code} {err.reason}"
+                    else:
+                        msg = f"{type(err).__name__}: {err}"
+                    p_stat.update(status="error", error=msg)
+                    failures.append(f"{host}: {msg}")
+                    print(f"{channel_name} {base} {msg}")
+                    if isinstance(err, urllib.error.HTTPError) and err.code in (403, 429):
+                        cooldowns[base] = now_utc().timestamp() + retry_delay(err)
+                        break
+                    transient = isinstance(err, (TimeoutError, urllib.error.URLError)) and (
+                        not isinstance(err, urllib.error.HTTPError)
+                        or err.code in (500, 502, 503, 504)
+                    )
+                    if attempt == 0 and transient:
+                        time.sleep(4)
+                        continue
+                    break
+
+            if ch_health["status"] == "ok":
+                break
+
+        if ch_health["status"] != "ok":
+            ch_health["error"] = "; ".join(failures)
+            errors.append(f"{channel_name}: {ch_health['error']}")
+
+    items = sorted(posts.values(), key=post_timestamp, reverse=True)[:MAX_TOTAL_POSTS]
+    pending = sorted(
+        (p for p in items if is_enrichment_due(p)),
+        key=lambda p: (
+            not any(m["type"] == "video-thumbnail" for m in p["media"]),
+            bool(p.get("metrics")),
+            p.get("enrichment", {}).get("attempted", ""),
+        ),
+    )
+
+    enrich_limit = max(0, min(30, int(os.getenv("LK_ENRICH_LIMIT", "12"))))
+    for p in pending[:enrich_limit]:
+        rate_limited = enrich_post(p, cooldowns)
+        last_enrichment = now_utc().isoformat()
+        if rate_limited:
+            print("FxTwitter rate-limited; stopping enrichment batch for this run.")
+            break
+        time.sleep(0.5)
+
+    # Shard older posts into archive/history/YYYY-MM.json once past hot limit.
+    hot_limit = max(50, int(os.getenv("LK_HOT_LIMIT", "250")))
+    hot_posts = items[:hot_limit]
+    cold_posts = items[hot_limit:]
+
+    archive_months: list[dict] = []
+    monthly_buckets: dict[str, list[dict]] = {}
+    for p in cold_posts:
+        monthly_buckets.setdefault(post_month(p), []).append(p)
+
+    active_shard_files: set[str] = set()
+    for month_key in sorted(monthly_buckets.keys(), reverse=True):
+        filename = f"{month_key}.json"
+        active_shard_files.add(filename)
+        shard_path = HISTORY_DIR / filename
+        write_json_atomic(shard_path, {"month": month_key, "posts": monthly_buckets[month_key]})
+        archive_months.append(
+            {
+                "month": month_key,
+                "count": len(monthly_buckets[month_key]),
+                "path": f"history/{filename}",
+            }
+        )
+
+    if HISTORY_DIR.exists():
+        for existing in HISTORY_DIR.glob("*.json"):
+            if existing.name not in active_shard_files:
+                existing.unlink()
+
+    print(
+        f"Archive 4.0: {len(items)} total ({len(hot_posts)} hot, {len(cold_posts)} sharded), "
+        f"{len(pending)} eligible for enrichment, {success_count}/{len(FEEDS)} feeds successful"
+    )
+
+    now_ts = now_utc().timestamp()
+    valid_cooldown_keys = {*active_providers, "fxtwitter"}
+    result = {
+        "updated": now_utc().isoformat(),
+        "total_posts": len(items),
+        "archive_months": archive_months,
+        "posts": hot_posts,
+        "errors": errors,
+        "channels": channels,
+        "rss_health": health,
+        "last_rss_success": last_rss_success,
+        "last_enrichment": last_enrichment,
+        "provider_cooldowns": {
+            k: t for k, t in cooldowns.items() if t > now_ts and k in valid_cooldown_keys
+        },
+    }
+    write_json_atomic(ARCHIVE_PATH, result)
+
+
+if __name__ == "__main__":
+    main()
