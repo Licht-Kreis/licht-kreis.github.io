@@ -119,6 +119,4 @@ jobs:
       - name: Deploy website
         if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
         uses: actions/deploy-pages@v5
-        with:
-          fetch-depth: 1
         id: deployment
