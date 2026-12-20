@@ -39,6 +39,8 @@ const GLYPHS = {
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 10 6-4M9 14l6 4"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>',
   fullscreen: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+  bellOff: '<path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><path d="m2 2 20 20"/>',
 };
 
 let kind = 'all';
@@ -79,6 +81,229 @@ function persist() {
   } catch {
     /* ignore storage quota errors */
   }
+}
+
+/* ---------- Feed Notifications & Background Polling ---------- */
+
+const NOTIFY_KEY = 'lk-notify';
+const SEEN_KEY = 'lk-notify-seen';
+const POLL_INTERVAL_MS = 5 * 60 * 1000;
+const SEEN_CAP = 300;
+
+let notifyEnabled = (() => {
+  try {
+    return localStorage.getItem(NOTIFY_KEY) === '1';
+  } catch {
+    return false;
+  }
+})();
+const notifySeen = loadSet(SEEN_KEY);
+let notifyTimer = null;
+let toastTimer = null;
+let lastPollAt = 0;
+
+function persistSeen() {
+  try {
+    const trimmed = [...notifySeen].slice(-SEEN_CAP);
+    localStorage.setItem(SEEN_KEY, JSON.stringify(trimmed));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function seedSeen(items) {
+  let added = false;
+  for (const p of items) {
+    if (p?.id && !notifySeen.has(p.id)) {
+      notifySeen.add(p.id);
+      added = true;
+    }
+  }
+  if (added) persistSeen();
+}
+
+function showToast(message, { actionLabel, onAction, duration = 7000 } = {}) {
+  const host = $('toast');
+  if (!host) return;
+  clearTimeout(toastTimer);
+  host.replaceChildren();
+  host.append(el('span', message, 'toast-message'));
+  if (actionLabel && typeof onAction === 'function') {
+    const act = el('button', actionLabel, 'toast-action');
+    act.type = 'button';
+    act.onclick = () => {
+      host.hidden = true;
+      onAction();
+    };
+    host.append(act);
+  }
+  const dismiss = el('button', '×', 'toast-close');
+  dismiss.type = 'button';
+  dismiss.setAttribute('aria-label', 'Dismiss notification');
+  dismiss.onclick = () => {
+    clearTimeout(toastTimer);
+    host.hidden = true;
+  };
+  host.append(dismiss);
+  host.hidden = false;
+  if (duration > 0) {
+    toastTimer = setTimeout(() => {
+      host.hidden = true;
+    }, duration);
+  }
+}
+
+function plainSnippet(raw) {
+  return String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+}
+
+function sendBrowserNotification(newPosts, data) {
+  if (!notifyEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const first = newPosts[0];
+  const channelsMeta = data?.channels || snapshot?.channels || {};
+  try {
+    if (newPosts.length === 1) {
+      const chName = CHANNEL_NAMES[first.channel] || first.channel || 'Intelligence Archive';
+      const iconUrl = safeHttpsUrl(channelsMeta[first.channel]?.avatar) || '../branding/licht-kreis-mark.svg';
+      const n = new Notification(chName, {
+        body: plainSnippet(first.text || first.title) || 'New transmission received.',
+        icon: iconUrl,
+        tag: first.id,
+      });
+      n.onclick = () => {
+        window.focus();
+        n.close();
+        const found = posts.find((p) => p.id === first.id);
+        if (found && typeof openDetails === 'function') {
+          openDetails(found);
+        } else {
+          refresh();
+        }
+      };
+    } else {
+      const names = [...new Set(newPosts.map((p) => CHANNEL_NAMES[p.channel] || p.channel))].join(', ');
+      const n = new Notification(`${newPosts.length} new transmissions`, {
+        body: names || 'New posts added to the archive.',
+        icon: '../branding/licht-kreis-mark.svg',
+        tag: 'lk-archive-batch',
+      });
+      n.onclick = () => {
+        window.focus();
+        n.close();
+        refresh();
+      };
+    }
+  } catch {
+    /* ignore browsers restricting Notification constructor */
+  }
+}
+
+function updateNotifyButton() {
+  const btn = $('notify');
+  if (!btn) return;
+  const hasApi = 'Notification' in window;
+  const denied = hasApi && Notification.permission === 'denied';
+  const active = notifyEnabled && !denied;
+  btn.classList.toggle('active', active);
+  btn.setAttribute('aria-pressed', String(active));
+  if (denied) {
+    btn.title = 'Browser notifications are blocked for this site. Enable them in browser settings.';
+    decorate(btn, 'bellOff', 'Alerts blocked');
+  } else if (active) {
+    btn.title = 'Checking for new transmissions every 5 minutes.';
+    decorate(btn, 'bell', 'Alerts on');
+  } else {
+    btn.title = 'Get notified when new transmissions arrive while this tab is open.';
+    decorate(btn, 'bellOff', 'Alerts');
+  }
+}
+
+function handleNewPostsCheck(incoming, data, { fromPoll = false } = {}) {
+  if (!incoming?.length) return;
+  if (!notifySeen.size) {
+    seedSeen(incoming);
+    return;
+  }
+  const fresh = incoming.filter((p) => p?.id && !notifySeen.has(p.id));
+  if (!fresh.length) return;
+  seedSeen(incoming);
+  if (!notifyEnabled) return;
+
+  sendBrowserNotification(fresh, data);
+  const label =
+    fresh.length === 1
+      ? `New transmission from ${CHANNEL_NAMES[fresh[0].channel] || fresh[0].channel}`
+      : `${fresh.length} new transmissions available`;
+  if (fromPoll) {
+    showToast(label, { actionLabel: 'Load', onAction: refresh, duration: 15000 });
+  } else {
+    showToast(label, { duration: 6000 });
+  }
+}
+
+async function checkForNewPosts() {
+  if (!notifyEnabled) return;
+  lastPollAt = Date.now();
+  try {
+    const res = await fetch(`feeds.json?${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    handleNewPostsCheck(data.posts || [], data, { fromPoll: true });
+  } catch {
+    /* ignore transient polling failures */
+  }
+}
+
+function startNotifyPolling() {
+  stopNotifyPolling();
+  if (!notifyEnabled) return;
+  notifyTimer = setInterval(checkForNewPosts, POLL_INTERVAL_MS);
+}
+
+function stopNotifyPolling() {
+  if (notifyTimer !== null) {
+    clearInterval(notifyTimer);
+    notifyTimer = null;
+  }
+}
+
+async function toggleNotifications() {
+  if (notifyEnabled) {
+    notifyEnabled = false;
+    try { localStorage.setItem(NOTIFY_KEY, '0'); } catch { /* ignore */ }
+    stopNotifyPolling();
+    updateNotifyButton();
+    showToast('Alerts paused.', { duration: 3500 });
+    return;
+  }
+
+  if ('Notification' in window) {
+    if (Notification.permission === 'denied') {
+      updateNotifyButton();
+      showToast('Browser notifications are blocked. Allow them in site settings to enable alerts.', { duration: 7000 });
+      return;
+    }
+    if (Notification.permission === 'default') {
+      try {
+        const result = await Notification.requestPermission();
+        if (result !== 'granted') {
+          updateNotifyButton();
+          showToast('Notification permission declined. In-page alerts remain off.', { duration: 5000 });
+          return;
+        }
+      } catch {
+        /* fall through to in-page alerts */
+      }
+    }
+  }
+
+  notifyEnabled = true;
+  try { localStorage.setItem(NOTIFY_KEY, '1'); } catch { /* ignore */ }
+  if (!notifySeen.size && posts.length) seedSeen(posts);
+  lastPollAt = Date.now();
+  startNotifyPolling();
+  updateNotifyButton();
+  showToast('Alerts enabled — checking every 5 minutes.', { duration: 4500 });
 }
 
 function el(tag, text, className) {
@@ -832,6 +1057,8 @@ async function refresh() {
     snapshot = await res.json();
     loadedMonths = new Set();
     posts = (snapshot.posts || []).map(preprocessPost);
+    handleNewPostsCheck(posts, snapshot, { fromPoll: false });
+    lastPollAt = Date.now();
     reset();
     restorePosition();
   } catch (err) {
@@ -1178,6 +1405,7 @@ $('mark-all-read').onclick = () => {
 
 $('more').onclick = appendCards;
 $('load-history').onclick = loadNextHistoryShard;
+$('notify').onclick = toggleNotifications;
 $('refresh').onclick = refresh;
 $('health').onclick = renderHealth;
 $('health-close').onclick = () => closeDialog($('health-dialog'));
@@ -1267,6 +1495,7 @@ $('light-close').before(fullscreenBtn);
 for (const [id, glyph, label] of [
   ['saved', 'saved', 'Saved'],
   ['mark-all-read', 'read', 'Mark all read'],
+  ['notify', 'bellOff', 'Alerts'],
   ['refresh', 'refresh', 'Refresh'],
   ['health', 'health', 'Archive health'],
   ['activity', 'poll', 'Archive activity'],
@@ -1317,4 +1546,11 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+updateNotifyButton();
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && notifyEnabled && Date.now() - lastPollAt > 2 * 60 * 1000) {
+    checkForNewPosts();
+  }
+});
+if (notifyEnabled) startNotifyPolling();
 refresh();

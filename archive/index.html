@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../style.css?v=branding2">
-  <link rel="stylesheet" href="reader.css?v=400">
+  <link rel="stylesheet" href="reader.css?v=401">
 </head>
 <body class="archive-page">
   <div class="ambient" aria-hidden="true">
@@ -63,6 +63,7 @@
       <button id="saved" type="button">Saved</button>
       <button id="unread" type="button">Unread</button>
       <button id="mark-all-read" type="button">Mark all read</button>
+      <button id="notify" type="button" aria-pressed="false">Alerts</button>
       <button id="refresh" type="button">Refresh</button>
     </div>
 
@@ -135,6 +136,8 @@
     <p id="share-status" role="status"></p>
   </dialog>
 
-  <script src="reader.js?v=400" defer></script>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="reader.js?v=401" defer></script>
 </body>
 </html>

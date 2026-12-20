@@ -1013,3 +1013,80 @@ body:has(dialog[open]) {
     animation: none !important;
   }
 }
+
+/* ---------- Feed Alerts & Toast ---------- */
+
+#notify.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(182, 154, 91, 0.12);
+}
+
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border: 1px solid rgba(182, 154, 91, 0.45);
+  border-radius: 10px;
+  background: rgba(12, 14, 19, 0.94);
+  backdrop-filter: blur(12px);
+  color: var(--white, #f1f1ee);
+  font: 12px/1.45 var(--sans, "Manrope", sans-serif);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  animation: dialog-in 0.22s ease;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast-action {
+  padding: 5px 10px;
+  border: 1px solid var(--gold, #b69a5b);
+  border-radius: 6px;
+  background: rgba(182, 154, 91, 0.16);
+  color: var(--gold, #b69a5b);
+  font: 10px var(--mono, "DM Mono", monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.toast-action:hover {
+  background: rgba(182, 154, 91, 0.28);
+}
+
+.toast-close {
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: #9b9fa8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toast-close:hover {
+  color: #f1f1ee;
+}
+
+@media (max-width: 600px) {
+  .toast {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    max-width: none;
+  }
+}
