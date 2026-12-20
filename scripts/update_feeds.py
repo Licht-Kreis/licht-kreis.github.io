@@ -21,6 +21,7 @@ FEEDS = {
     "Ananta": "Ananta_EN",
     "Miresi": "Miresi_en",
     "NTE": "NTE_GL",
+    "MyriaSands": "MyriaSands",
 }
 BASE_PROVIDER = "https://nitter.netbub.com/"
 ARCHIVE_PATH = pathlib.Path("archive/feeds.json")

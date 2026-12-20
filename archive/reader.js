@@ -6,6 +6,7 @@ const CHANNEL_NAMES = {
   All: 'All',
   Ananta: 'Ananta',
   Miresi: 'Miresi: Invisible Future',
+  MyriaSands: 'MyriaSands',
   NTE: 'Neverness to Everness',
   ReCadence: 'Rewinding Cadence',
 };
