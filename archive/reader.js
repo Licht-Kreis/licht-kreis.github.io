@@ -1,6 +1,9 @@
 /* Licht Kreis — Intelligence Archive Reader v4.0 */
 
 const $ = (id) => document.getElementById(id);
+const tr = (key, vars) => (window.LK_I18N ? window.LK_I18N.t(key, vars) : key);
+const chName = (key) => (key === 'All' ? tr('arch.allChannel') : (CHANNEL_NAMES[key] || key));
+const currentLocale = () => (window.LK_I18N ? window.LK_I18N.getLang() : undefined);
 
 const CHANNEL_NAMES = {
   All: 'All',
@@ -140,7 +143,7 @@ function showToast(message, { actionLabel, onAction, duration = 7000 } = {}) {
   }
   const dismiss = el('button', '×', 'toast-close');
   dismiss.type = 'button';
-  dismiss.setAttribute('aria-label', 'Dismiss notification');
+  dismiss.setAttribute('aria-label', tr('toast.dismiss'));
   dismiss.onclick = () => {
     clearTimeout(toastTimer);
     host.hidden = true;
@@ -164,10 +167,10 @@ function sendBrowserNotification(newPosts, data) {
   const channelsMeta = data?.channels || snapshot?.channels || {};
   try {
     if (newPosts.length === 1) {
-      const chName = CHANNEL_NAMES[first.channel] || first.channel || 'Intelligence Archive';
+      const labelCh = chName(first.channel) || 'Intelligence Archive';
       const iconUrl = safeHttpsUrl(channelsMeta[first.channel]?.avatar) || '../branding/licht-kreis-mark.svg';
-      const n = new Notification(chName, {
-        body: plainSnippet(first.text || first.title) || 'New transmission received.',
+      const n = new Notification(labelCh, {
+        body: plainSnippet(first.text || first.title) || tr('toast.newPostBody'),
         icon: iconUrl,
         tag: first.id,
       });
@@ -183,8 +186,8 @@ function sendBrowserNotification(newPosts, data) {
       };
     } else {
       const names = [...new Set(newPosts.map((p) => CHANNEL_NAMES[p.channel] || p.channel))].join(', ');
-      const n = new Notification(`${newPosts.length} new transmissions`, {
-        body: names || 'New posts added to the archive.',
+      const n = new Notification(tr('toast.newBatchTitle', { count: newPosts.length }), {
+        body: names || tr('toast.newBatchBody'),
         icon: '../branding/licht-kreis-mark.svg',
         tag: 'lk-archive-batch',
       });
@@ -208,14 +211,14 @@ function updateNotifyButton() {
   btn.classList.toggle('active', active);
   btn.setAttribute('aria-pressed', String(active));
   if (denied) {
-    btn.title = 'Browser notifications are blocked for this site. Enable them in browser settings.';
-    decorate(btn, 'bellOff', 'Alerts blocked');
+    btn.title = tr('arch.alertsBlockedTitle');
+    decorate(btn, 'bellOff', tr('arch.alertsBlocked'));
   } else if (active) {
-    btn.title = 'Checking for new transmissions every 5 minutes.';
-    decorate(btn, 'bell', 'Alerts on');
+    btn.title = tr('arch.alertsOnTitle');
+    decorate(btn, 'bell', tr('arch.alertsOn'));
   } else {
-    btn.title = 'Get notified when new transmissions arrive while this tab is open.';
-    decorate(btn, 'bellOff', 'Alerts');
+    btn.title = tr('arch.alertsTitle');
+    decorate(btn, 'bellOff', tr('arch.alerts'));
   }
 }
 
@@ -233,10 +236,10 @@ function handleNewPostsCheck(incoming, data, { fromPoll = false } = {}) {
   sendBrowserNotification(fresh, data);
   const label =
     fresh.length === 1
-      ? `New transmission from ${CHANNEL_NAMES[fresh[0].channel] || fresh[0].channel}`
-      : `${fresh.length} new transmissions available`;
+      ? tr('toast.newOne', { channel: chName(fresh[0].channel) })
+      : tr('toast.newMany', { count: fresh.length });
   if (fromPoll) {
-    showToast(label, { actionLabel: 'Load', onAction: refresh, duration: 15000 });
+    showToast(label, { actionLabel: tr('toast.load'), onAction: refresh, duration: 15000 });
   } else {
     showToast(label, { duration: 6000 });
   }
@@ -274,14 +277,14 @@ async function toggleNotifications() {
     try { localStorage.setItem(NOTIFY_KEY, '0'); } catch { /* ignore */ }
     stopNotifyPolling();
     updateNotifyButton();
-    showToast('Alerts paused.', { duration: 3500 });
+    showToast(tr('toast.paused'), { duration: 3500 });
     return;
   }
 
   if ('Notification' in window) {
     if (Notification.permission === 'denied') {
       updateNotifyButton();
-      showToast('Browser notifications are blocked. Allow them in site settings to enable alerts.', { duration: 7000 });
+      showToast(tr('toast.blocked'), { duration: 7000 });
       return;
     }
     if (Notification.permission === 'default') {
@@ -289,7 +292,7 @@ async function toggleNotifications() {
         const result = await Notification.requestPermission();
         if (result !== 'granted') {
           updateNotifyButton();
-          showToast('Notification permission declined. In-page alerts remain off.', { duration: 5000 });
+          showToast(tr('toast.declined'), { duration: 5000 });
           return;
         }
       } catch {
@@ -304,7 +307,7 @@ async function toggleNotifications() {
   lastPollAt = Date.now();
   startNotifyPolling();
   updateNotifyButton();
-  showToast('Alerts enabled — checking every 5 minutes.', { duration: 4500 });
+  showToast(tr('toast.enabled'), { duration: 4500 });
 }
 
 function el(tag, text, className) {
@@ -473,7 +476,7 @@ function channelAvatar(key) {
 function renderMediaElement(item, preview = false) {
   const isVideo = item.type === 'video';
   if (preview && isVideo && !safeHttpsUrl(item.poster)) {
-    return el('div', '▶ Video transmission', 'media-placeholder');
+    return el('div', tr('dlg.videoPlaceholder'), 'media-placeholder');
   }
   const node = el(isVideo && !preview ? 'video' : 'img');
   node.src = isVideo && preview ? safeHttpsUrl(item.poster) : safeHttpsUrl(item.url);
@@ -554,7 +557,7 @@ function loadHlsLibrary() {
 }
 
 function originalLink(post) {
-  const a = decorate(el('a', '', 'action-link'), 'external', 'Original');
+  const a = decorate(el('a', '', 'action-link'), 'external', tr('dlg.original'));
   a.href = safeHttpsUrl(post.link) || '#';
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -564,19 +567,19 @@ function originalLink(post) {
 function videoPanel(item, post) {
   const wrap = el('div', '', 'video-panel');
   const video = el('video');
-  const statusEl = el('p', 'Loading video…', 'meta');
+  const statusEl = el('p', tr('dlg.loadingVideo'), 'meta');
   video.controls = true;
   video.playsInline = true;
   video.preload = 'metadata';
   if (safeHttpsUrl(item.poster)) video.poster = safeHttpsUrl(item.poster);
 
-  const source = el('a', 'Open video source ↗');
+  const source = el('a', tr('dlg.openVideoSource'));
   source.href = safeHttpsUrl(item.url);
   source.target = '_blank';
   source.rel = 'noopener noreferrer';
 
   const fail = (msg) => {
-    statusEl.textContent = `${msg} — try the source or original post.`;
+    statusEl.textContent = tr('dlg.videoUnavailable', { msg });
   };
   video.addEventListener('loadedmetadata', () => {
     statusEl.textContent = '';
@@ -586,15 +589,15 @@ function videoPanel(item, post) {
   wrap.append(video, statusEl, source, originalLink(post));
 
   if (document.pictureInPictureEnabled && video.requestPictureInPicture) {
-    const pip = button('Picture in picture', async () => {
+    const pip = button(tr('dlg.pip'), async () => {
       try {
         if (document.pictureInPictureElement) await document.exitPictureInPicture();
         else await video.requestPictureInPicture();
       } catch {
-        statusEl.textContent = 'Picture-in-picture unavailable for this video.';
+        statusEl.textContent = tr('dlg.pipUnavailable');
       }
     });
-    wrap.append(decorate(pip, 'video', 'Picture in picture'));
+    wrap.append(decorate(pip, 'video', tr('dlg.pip')));
   }
 
   const href = safeHttpsUrl(item.url);
@@ -635,7 +638,7 @@ function renderFilmstrip() {
       renderLightbox();
     });
     thumb.className = 'film-thumb';
-    thumb.setAttribute('aria-label', `View attachment ${i + 1}`);
+    thumb.setAttribute('aria-label', tr('dlg.viewAttachment', { index: i + 1 }));
     thumb.setAttribute('aria-current', String(i === lightIndex));
     thumb.append(renderMediaElement(m, true));
     if (m.type.startsWith('video')) thumb.append(el('span', '▶', 'film-play'));
@@ -700,7 +703,7 @@ function renderRichPanels(obj) {
   const options = obj._poll || parsePoll(obj);
   if (options.length) {
     const panel = el('section', '', 'rich-panel');
-    panel.append(el('h3', 'Poll results'));
+    panel.append(el('h3', tr('dlg.pollResults')));
     for (const opt of options) {
       const row = el('div', '', 'poll-row');
       row.append(el('span', opt.label), el('strong', `${opt.percent}%`));
@@ -721,7 +724,7 @@ function renderRichPanels(obj) {
     panel.target = '_blank';
     panel.rel = 'noopener noreferrer';
     panel.append(
-      el('span', 'ARTICLE · OPEN SOURCE ↗', 'source'),
+      el('span', tr('dlg.articleSource'), 'source'),
       el('strong', art.label.trim() || 'Read article')
     );
     wrap.append(panel);
@@ -752,7 +755,7 @@ function renderGalleryGrid(items, post) {
   for (const [i, m] of items.entries()) {
     const btn = button('', () => openLightbox(items, i, post));
     btn.className = 'attachment';
-    btn.setAttribute('aria-label', `Open ${m.type.startsWith('video') ? 'video' : 'image'} ${i + 1}`);
+    btn.setAttribute('aria-label', tr('dlg.openMedia', { type: tr(m.type.startsWith('video') ? 'dlg.typeVideo' : 'dlg.typeImage'), index: i + 1 }));
     btn.append(renderMediaElement(m, true));
     if (m.type.startsWith('video')) btn.append(el('span', '▶', 'play-mark'));
     grid.append(btn);
@@ -777,7 +780,7 @@ function shareLinks(post) {
 
 function shareButton(post) {
   return decorate(
-    button('Share', () => {
+    button(tr('dlg.share'), () => {
       const container = $('share-content');
       container.replaceChildren();
       $('share-status').textContent = '';
@@ -786,16 +789,16 @@ function shareButton(post) {
         const input = el('input');
         input.value = link;
         input.readOnly = true;
-        input.setAttribute('aria-label', `${label} link`);
+        input.setAttribute('aria-label', tr('share.linkAria', { label }));
         const copy = decorate(
-          button('Copy', async () => {
+          button(tr('dlg.copy'), async () => {
             try {
               await navigator.clipboard.writeText(link);
-              $('share-status').textContent = `${label} link copied.`;
+              $('share-status').textContent = tr('share.copied', { label });
             } catch {
               input.focus();
               input.select();
-              $('share-status').textContent = 'Select and copy the link manually.';
+              $('share-status').textContent = tr('share.manual');
             }
           }),
           'copy',
@@ -805,7 +808,7 @@ function shareButton(post) {
         container.append(row);
       }
       if (!container.children.length) {
-        container.append(el('p', 'No shareable post identifier available.'));
+        container.append(el('p', tr('share.none')));
       }
       openDialog($('share-dialog'));
     }),
@@ -818,7 +821,7 @@ function markCardState(cardEl, post) {
   const isRead = read.has(post.id);
   cardEl.classList.toggle('is-read', isRead);
   const badge = cardEl.querySelector('.read-state');
-  if (badge) decorate(badge, isRead ? 'read' : 'unread', isRead ? 'Read' : 'Unread');
+  if (badge) decorate(badge, isRead ? 'read' : 'unread', tr(isRead ? 'arch.read' : 'arch.unread'));
 }
 
 function openDetails(post, triggerEl = null) {
@@ -833,7 +836,7 @@ function openDetails(post, triggerEl = null) {
   const content = $('content');
   $('detail-author').replaceChildren(authorLine(post));
   recordInteraction(post);
-  const heading = el('h2', 'Transmission');
+  const heading = el('h2', tr('dlg.transmission'));
   heading.id = 'detail-title';
   content.replaceChildren(heading, el('p', displayText(post)));
 
@@ -842,7 +845,7 @@ function openDetails(post, triggerEl = null) {
 
   for (const q of post._quotes) {
     const block = el('blockquote', '', 'quoted-transmission');
-    block.append(el('p', 'Quoted transmission', 'source'), el('p', displayText(q)));
+    block.append(el('p', tr('dlg.quoted'), 'source'), el('p', displayText(q)));
     if (q._media.length) block.append(renderGalleryGrid(q._media, post));
     block.append(renderRichPanels(q), renderLinks(q));
     content.append(block);
@@ -863,7 +866,7 @@ function createCard(post) {
   const cardEl = el('article', '', 'card');
   cardEl.dataset.postId = post.id;
   cardEl.tabIndex = 0;
-  cardEl.setAttribute('aria-label', `Open transmission from ${CHANNEL_NAMES[post.channel] || post.channel}`);
+  cardEl.setAttribute('aria-label', tr('dlg.openFrom', { channel: chName(post.channel) }));
   cardEl.addEventListener('keydown', (e) => {
     if (e.target === cardEl && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -880,7 +883,7 @@ function createCard(post) {
     const wrap = el('div', '', 'media');
     wrap.append(renderMediaElement(items[0], true));
     if (items.length > 1 || post._hasVideo) {
-      wrap.append(el('small', `${post._hasVideo ? '▶ · ' : ''}${items.length} media`));
+      wrap.append(el('small', `${post._hasVideo ? '▶ · ' : ''}${tr('dlg.mediaCount', { count: items.length })}`));
     }
     cardEl.append(wrap);
   }
@@ -900,14 +903,14 @@ function createCard(post) {
     if (saved.has(post.id)) saved.delete(post.id);
     else saved.add(post.id);
     persist();
-    decorate(saveBtn, 'saved', saved.has(post.id) ? 'Saved' : 'Save');
+    decorate(saveBtn, 'saved', tr(saved.has(post.id) ? 'arch.saved' : 'arch.save'));
     saveBtn.setAttribute('aria-pressed', String(saved.has(post.id)));
     updateCounts();
     if (savedOnly) reset();
   });
-  decorate(saveBtn, 'saved', saved.has(post.id) ? 'Saved' : 'Save');
+  decorate(saveBtn, 'saved', tr(saved.has(post.id) ? 'arch.saved' : 'arch.save'));
   saveBtn.setAttribute('aria-pressed', String(saved.has(post.id)));
-  saveBtn.setAttribute('aria-label', 'Toggle bookmark');
+  saveBtn.setAttribute('aria-label', tr('dlg.toggleBookmark'));
 
   actions.append(saveBtn, shareButton(post), originalLink(post));
   body.append(actions);
@@ -941,12 +944,12 @@ function updateCounts() {
     const key = channelKeys[i];
     btn.replaceChildren(
       channelAvatar(key),
-      el('span', CHANNEL_NAMES[key]),
+      el('span', chName(key)),
       el('span', String(unreadByChannel[key] || 0), 'channel-count')
     );
     btn.setAttribute('aria-pressed', String(key === channel));
   });
-  decorate($('unread'), 'unread', `Unread · ${unreadByChannel.All}`);
+  decorate($('unread'), 'unread', tr('arch.unreadCount', { count: unreadByChannel.All }));
   $('unread').setAttribute('aria-pressed', String(unreadOnly));
   $('saved').setAttribute('aria-pressed', String(savedOnly));
 }
@@ -960,17 +963,17 @@ function updateHistoryButton() {
   }
   const next = remaining[0];
   btn.hidden = false;
-  decorate(btn, 'old', `Load ${next.month} archive (${next.count})`);
+  decorate(btn, 'old', tr('arch.loadHistoryMonth', { month: next.month, count: next.count }));
 }
 
 function updateStatus() {
   const total = channel === 'All' ? posts.length : posts.filter((p) => p.channel === channel).length;
   const parts = [
-    CHANNEL_NAMES[channel],
-    `${list.length} transmissions${list.length !== total ? ` / ${total} total` : ''}`,
-    `Showing ${shown}`,
+    chName(channel),
+    list.length !== total ? tr('status.transmissionsTotal', { count: list.length, total }) : tr('status.transmissions', { count: list.length }),
+    tr('status.showing', { count: shown }),
   ];
-  if (snapshot.updated) parts.push(`Updated ${new Date(snapshot.updated).toLocaleString()}`);
+  if (snapshot.updated) parts.push(tr('status.updated', { date: new Date(snapshot.updated).toLocaleString(currentLocale()) }));
   if (snapshot.errors?.length) parts.push(snapshot.errors.join('; '));
   $('status').textContent = parts.join(' · ');
 }
@@ -1014,7 +1017,7 @@ function layout() {
   }
   shown = 0;
   appendCards();
-  if (!list.length) gallery.append(el('p', 'No matching transmissions.'));
+  if (!list.length) gallery.append(el('p', tr('status.empty')));
 }
 
 function animateGallery() {
@@ -1051,7 +1054,7 @@ function reset({ skipAnimation = false } = {}) {
 /* ---------- Data loading & sharded history ---------- */
 
 async function refresh() {
-  $('status').textContent = 'Retrieving archive…';
+  $('status').textContent = tr('status.retrieving');
   try {
     const res = await fetch(`feeds.json?${Date.now()}`);
     if (!res.ok) throw Error('Snapshot unavailable');
@@ -1063,7 +1066,7 @@ async function refresh() {
     reset();
     restorePosition();
   } catch (err) {
-    $('status').textContent = `Unable to retrieve snapshot. ${err.message}`;
+    $('status').textContent = tr('status.snapshotErr', { msg: err.message });
   }
 }
 
@@ -1087,7 +1090,7 @@ async function loadNextHistoryShard() {
     loadedMonths.add(next.path);
     reset({ skipAnimation: true });
   } catch (err) {
-    $('status').textContent = `Unable to load ${next.month}: ${err.message}`;
+    $('status').textContent = tr('status.shardErr', { month: next.month, msg: err.message });
   } finally {
     btn.disabled = false;
   }
@@ -1133,15 +1136,15 @@ function renderActivityRow(label, items, avatarEl) {
   const row = el('section', '', 'activity-row');
   const head = el('div', '', 'activity-row-head');
   if (avatarEl) head.append(avatarEl);
-  head.append(el('strong', label), el('span', `${readCount} / ${total} read`, 'meta'));
+  head.append(el('strong', label), el('span', tr('act.readRatio', { read: readCount, total }), 'meta'));
   const progress = el('progress');
   progress.max = Math.max(1, total);
   progress.value = readCount;
-  progress.setAttribute('aria-label', `${label} reading progress`);
+  progress.setAttribute('aria-label', tr('act.progressAria', { label }));
   row.append(
     head,
     progress,
-    el('p', `${total - readCount} unread · ${savedCount} saved · ${total ? Math.round((readCount / total) * 100) : 0}% read`, 'meta')
+    el('p', tr('act.rowMeta', { unread: total - readCount, saved: savedCount, pct: total ? Math.round((readCount / total) * 100) : 0 }), 'meta')
   );
   return row;
 }
@@ -1149,35 +1152,35 @@ function renderActivityRow(label, items, avatarEl) {
 function renderActivity() {
   const container = $('activity-content');
   const readCount = posts.filter((p) => read.has(p.id)).length;
-  container.replaceChildren(el('p', 'Personal activity', 'source'));
+  container.replaceChildren(el('p', tr('act.personal'), 'source'));
   const grid = el('div', '', 'activity-grid');
   for (const [label, value] of [
-    ['Page loads', activity.visits],
-    ['Post opens', activity.opens],
-    ['Distinct posts opened', new Set([...activity.ids, ...read]).size],
-    ['Read in archive', readCount],
-    ['Unread in archive', posts.length - readCount],
-    ['Saved in archive', posts.filter((p) => saved.has(p.id)).length],
+    [tr('act.visits'), activity.visits],
+    [tr('act.opens'), activity.opens],
+    [tr('act.distinct'), new Set([...activity.ids, ...read]).size],
+    [tr('act.readIn'), readCount],
+    [tr('act.unreadIn'), posts.length - readCount],
+    [tr('act.savedIn'), posts.filter((p) => saved.has(p.id)).length],
   ]) {
     const tile = el('div', '', 'activity-tile');
     tile.append(el('span', label, 'meta'), el('strong', String(value)));
     grid.append(tile);
   }
-  container.append(grid, el('h3', 'Reading progress'), renderActivityRow('All transmissions', posts));
-  container.append(el('h3', 'By channel'));
+  container.append(grid, el('h3', tr('act.progress')), renderActivityRow(tr('act.allTransmissions'), posts));
+  container.append(el('h3', tr('act.byChannel')));
   for (const key of Object.keys(CHANNEL_NAMES).filter((k) => k !== 'All')) {
     container.append(renderActivityRow(CHANNEL_NAMES[key], posts.filter((p) => p.channel === key), channelAvatar(key)));
   }
-  container.append(el('h3', 'By content type'));
+  container.append(el('h3', tr('act.byType')));
   for (const [key, label, test] of [
-    ['image', 'Images', (p) => p._hasImage],
-    ['video', 'Videos', (p) => p._hasVideo],
-    ['poll', 'Polls', (p) => p._hasPoll],
-    ['text', 'Text', (p) => !p._media.length],
+    ['image', tr('arch.type.image'), (p) => p._hasImage],
+    ['video', tr('arch.type.video'), (p) => p._hasVideo],
+    ['poll', tr('arch.type.poll'), (p) => p._hasPoll],
+    ['text', tr('arch.type.text'), (p) => !p._media.length],
   ]) {
     container.append(renderActivityRow(label, posts.filter(test), icon(key)));
   }
-  container.append(el('p', 'Content types may overlap. Reading progress reflects loaded posts.', 'meta'));
+  container.append(el('p', tr('act.note'), 'meta'));
 }
 
 function exportState() {
@@ -1194,7 +1197,7 @@ function exportState() {
   link.download = `licht-kreis-state-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  $('backup-status').textContent = 'State exported.';
+  $('backup-status').textContent = tr('act.exported');
 }
 
 async function importState(file) {
@@ -1202,7 +1205,7 @@ async function importState(file) {
   try {
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.saved) || !Array.isArray(data.read)) {
-      throw Error('Invalid backup format');
+      throw Error(tr('act.invalidBackup'));
     }
     saved.clear();
     read.clear();
@@ -1215,11 +1218,11 @@ async function importState(file) {
       activity.ids = Array.isArray(data.activity.ids) ? data.activity.ids : activity.ids;
       saveActivity(activity);
     }
-    $('backup-status').textContent = `Imported ${saved.size} saved and ${read.size} read IDs.`;
+    $('backup-status').textContent = tr('act.imported', { saved: saved.size, read: read.size });
     renderActivity();
     reset({ skipAnimation: true });
   } catch (err) {
-    $('backup-status').textContent = `Import failed: ${err.message}`;
+    $('backup-status').textContent = tr('act.importErr', { msg: err.message });
   }
 }
 
@@ -1230,15 +1233,15 @@ function renderHealth() {
   const allMedia = posts.flatMap((p) => p._media);
   container.replaceChildren();
   for (const [k, v] of Object.entries({
-    'Last archive update': snapshot.updated || 'Unknown',
-    'Last RSS success': snapshot.last_rss_success || 'Unknown',
-    'Last enrichment attempt': snapshot.last_enrichment || 'Unknown',
-    'Loaded transmissions': posts.length,
-    'Total archived transmissions': snapshot.total_posts || posts.length,
-    'Enriched': posts.filter((p) => Object.keys(p.metrics || {}).length).length,
-    'Video URLs': allMedia.filter((m) => m.type === 'video').length,
-    'Pending video previews': allMedia.filter((m) => m.type === 'video-thumbnail').length,
-    'RSS errors': snapshot.errors?.join('; ') || 'None',
+    [tr('hlth.lastUpdate')]: snapshot.updated || tr('hlth.unknown'),
+    [tr('hlth.lastRss')]: snapshot.last_rss_success || tr('hlth.unknown'),
+    [tr('hlth.lastEnrich')]: snapshot.last_enrichment || tr('hlth.unknown'),
+    [tr('hlth.loaded')]: posts.length,
+    [tr('hlth.total')]: snapshot.total_posts || posts.length,
+    [tr('hlth.enriched')]: posts.filter((p) => Object.keys(p.metrics || {}).length).length,
+    [tr('hlth.videos')]: allMedia.filter((m) => m.type === 'video').length,
+    [tr('hlth.pendingThumbs')]: allMedia.filter((m) => m.type === 'video-thumbnail').length,
+    [tr('hlth.errors')]: snapshot.errors?.join('; ') || tr('hlth.none'),
   })) {
     const row = el('div', '', 'poll-row');
     row.append(el('span', k), el('strong', String(v)));
@@ -1251,9 +1254,9 @@ function renderHealth() {
     const details = el('div');
     details.append(
       el('strong', CHANNEL_NAMES[id] || id),
-      el('p', h.status === 'ok' ? 'Available' : 'Unavailable — cached posts retained'),
-      el('p', `Last success: ${h.last_success || 'Unknown'}`),
-      el('p', `Last successful provider: ${h.provider || 'Unknown'}`)
+      el('p', tr(h.status === 'ok' ? 'hlth.available' : 'hlth.unavailable')),
+      el('p', tr('hlth.lastSuccess', { date: h.last_success || tr('hlth.unknown') })),
+      el('p', tr('hlth.lastProvider', { provider: h.provider || tr('hlth.unknown') }))
     );
     if (h.providers) {
       for (const [host, stat] of Object.entries(h.providers)) {
@@ -1336,6 +1339,7 @@ for (const id of ['view', 'sort']) {
   const select = $(id);
   const group = el('div', '', 'choice-group');
   group.setAttribute('role', 'group');
+  group.dataset.selectId = select.id;
   group.setAttribute('aria-label', select.getAttribute('aria-label'));
   for (const opt of select.options) {
     const label = opt.value === 'square' ? 'Grid' : opt.textContent;
@@ -1442,7 +1446,7 @@ $('lightbox').addEventListener('close', () => {
   cleanupMedia($('light-stage'));
   $('light-stage').replaceChildren();
   $('lightbox').classList.remove('gallery-expanded');
-  decorate(fullscreenBtn, 'fullscreen', 'Fullscreen');
+  decorate(fullscreenBtn, 'fullscreen', tr('dlg.fullscreen'));
   fullscreenBtn.setAttribute('aria-pressed', 'false');
   $('filmstrip').replaceChildren();
 });
@@ -1482,32 +1486,32 @@ $('light-stage').addEventListener('touchcancel', () => {
 });
 
 const fullscreenBtn = decorate(
-  button('Fullscreen', () => {
+  button(tr('dlg.fullscreen'), () => {
     const dlg = $('lightbox');
     const active = dlg.classList.toggle('gallery-expanded');
-    decorate(fullscreenBtn, 'fullscreen', active ? 'Exit fullscreen' : 'Fullscreen');
+    decorate(fullscreenBtn, 'fullscreen', tr(active ? 'dlg.exitFullscreen' : 'dlg.fullscreen'));
     fullscreenBtn.setAttribute('aria-pressed', String(active));
   }),
   'fullscreen',
-  'Fullscreen'
+  tr('dlg.fullscreen')
 );
 $('light-close').before(fullscreenBtn);
 
 for (const [id, glyph, label] of [
-  ['saved', 'saved', 'Saved'],
-  ['mark-all-read', 'read', 'Mark all read'],
-  ['notify', 'bellOff', 'Alerts'],
-  ['refresh', 'refresh', 'Refresh'],
-  ['health', 'health', 'Archive health'],
-  ['activity', 'poll', 'Archive activity'],
-  ['more', 'next', 'Load more transmissions'],
-  ['close', 'close', 'Close'],
-  ['light-close', 'close', 'Close'],
-  ['light-prev', 'prev', 'Previous'],
-  ['light-next', 'next', 'Next'],
-  ['health-close', 'close', 'Close'],
-  ['activity-close', 'close', 'Close'],
-  ['share-close', 'close', 'Close'],
+  ['saved', 'saved', tr('arch.saved')],
+  ['mark-all-read', 'read', tr('arch.markAllRead')],
+  ['notify', 'bellOff', tr('arch.alerts')],
+  ['refresh', 'refresh', tr('arch.refresh')],
+  ['health', 'health', tr('arch.health')],
+  ['activity', 'poll', tr('arch.activity')],
+  ['more', 'next', tr('arch.loadMore')],
+  ['close', 'close', tr('dlg.close')],
+  ['light-close', 'close', tr('dlg.close')],
+  ['light-prev', 'prev', tr('dlg.prev')],
+  ['light-next', 'next', tr('dlg.next')],
+  ['health-close', 'close', tr('dlg.close')],
+  ['activity-close', 'close', tr('dlg.close')],
+  ['share-close', 'close', tr('dlg.close')],
 ]) {
   decorate($(id), glyph, label);
 }
@@ -1546,6 +1550,50 @@ document.addEventListener('keydown', (e) => {
     $('search').focus();
   }
 });
+
+function refreshStaticLabels() {
+  for (const [id, glyph, key] of [
+    ['saved', 'saved', 'arch.saved'],
+    ['mark-all-read', 'read', 'arch.markAllRead'],
+    ['refresh', 'refresh', 'arch.refresh'],
+    ['health', 'health', 'arch.health'],
+    ['activity', 'poll', 'arch.activity'],
+    ['more', 'next', 'arch.loadMore'],
+    ['close', 'close', 'dlg.close'],
+    ['light-close', 'close', 'dlg.close'],
+    ['light-prev', 'prev', 'dlg.prev'],
+    ['light-next', 'next', 'dlg.next'],
+    ['health-close', 'close', 'dlg.close'],
+    ['activity-close', 'close', 'dlg.close'],
+    ['share-close', 'close', 'dlg.close'],
+  ]) {
+    const node = $(id);
+    if (node) decorate(node, glyph, tr(key));
+  }
+  const typeKeys = ['all', 'image', 'video', 'poll', 'text'];
+  [...($('types')?.children || [])].forEach((btn, i) => {
+    const k = typeKeys[i];
+    if (k) decorate(btn, k, tr(`arch.type.${k}`));
+  });
+  document.querySelectorAll('.choice-group[data-select-id]').forEach((group) => {
+    const sel = $(group.dataset.selectId);
+    if (!sel) return;
+    group.setAttribute('aria-label', sel.getAttribute('aria-label') || '');
+    [...group.children].forEach((btn, i) => {
+      const opt = sel.options[i];
+      if (opt) decorate(btn, opt.value === 'square' ? 'all' : opt.value, opt.textContent);
+    });
+  });
+  decorate(fullscreenBtn, 'fullscreen', tr($('lightbox').classList.contains('gallery-expanded') ? 'dlg.exitFullscreen' : 'dlg.fullscreen'));
+  updateNotifyButton();
+  updateCounts();
+  updateHistoryButton();
+  updateStatus();
+  if (posts.length) reset({ skipAnimation: true });
+}
+
+document.addEventListener('lk:langchange', refreshStaticLabels);
+refreshStaticLabels();
 
 updateNotifyButton();
 document.addEventListener('visibilitychange', () => {

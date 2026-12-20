@@ -107,7 +107,7 @@ jobs:
         if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
         run: |
           mkdir -p /tmp/lk-site
-          cp index.html style.css script.js .nojekyll /tmp/lk-site/
+          cp index.html style.css script.js i18n.js .nojekyll /tmp/lk-site/
           cp -r .well-known archive branding /tmp/lk-site/
 
       - name: Upload website artifact

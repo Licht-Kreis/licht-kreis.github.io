@@ -20,9 +20,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=branding2">
+  <link rel="stylesheet" href="style.css?v=i18n1">
 </head>
-<body>
+<body data-title-key="meta.home.title" data-desc-key="meta.home.desc">
   <div class="ambient" aria-hidden="true">
     <div class="ambient__glow"></div>
     <svg class="xmb-wave wave-one" viewBox="0 0 1600 900" preserveAspectRatio="none">
@@ -40,39 +40,40 @@
     <a class="wordmark" href="#home" aria-label="Licht Kreis home">
       <span class="wordmark__sigil"><span>LK</span></span><span>LICHT KREIS</span>
     </a>
-    <nav class="main-nav" aria-label="Main navigation">
-      <a class="nav-link active" href="#home">The Circle</a>
-      <a class="nav-link" href="#identities">Operatives</a>
-      <a class="nav-link" href="#elsewhere">The Circle's Work</a>
-      <a class="nav-link" href="archive/">Intelligence Archive</a>
+    <nav class="main-nav" aria-label="Main navigation" data-i18n-attr="aria-label:nav.aria">
+      <a class="nav-link active" href="#home" data-i18n="nav.circle">The Circle</a>
+      <a class="nav-link" href="#identities" data-i18n="nav.operatives">Operatives</a>
+      <a class="nav-link" href="#elsewhere" data-i18n="nav.work">The Circle's Work</a>
+      <a class="nav-link" href="archive/" data-i18n="nav.archive">Intelligence Archive</a>
     </nav>
     <a class="github-link" href="https://github.com/Licht-Kreis" target="_blank" rel="noreferrer">
-      <span class="status-dot"></span> ORGANIZATION ARCHIVE <span aria-hidden="true">↗</span>
+      <span class="status-dot"></span> <span data-i18n="nav.orgArchive">ORGANIZATION ARCHIVE</span> <span aria-hidden="true">↗</span>
     </a>
+    <select class="lang-switch" aria-label="Language"></select>
   </header>
 
   <main id="home">
     <section class="hero">
       <div class="hero__copy reveal">
-        <p class="eyebrow"><span class="eyebrow-line"></span> A SIGNAL BEYOND THE VEIL <span class="eyebrow-index">01 / 03</span></p>
-        <h1>Beyond the veil<br>of the <em>Hollow Night.</em></h1>
-        <p class="hero__description">A quiet point of passage between identities, creations and distant outposts. Not every signal is meant for everyone.</p>
-        <a class="discover" href="#identities"><span class="discover__icon">↓</span> ENTER THE CIRCLE</a>
+        <p class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="hero.eyebrow">A SIGNAL BEYOND THE VEIL</span> <span class="eyebrow-index">01 / 03</span></p>
+        <h1 data-i18n-html="hero.title">Beyond the veil<br>of the <em>Hollow Night.</em></h1>
+        <p class="hero__description" data-i18n="hero.desc">A quiet point of passage between identities, creations and distant outposts. Not every signal is meant for everyone.</p>
+        <a class="discover" href="#identities"><span class="discover__icon">↓</span> <span data-i18n="hero.discover">ENTER THE CIRCLE</span></a>
       </div>
-      <div class="hero__mark reveal" aria-label="Licht Kreis logo">
+      <div class="hero__mark reveal" aria-label="Licht Kreis logo" data-i18n-attr="aria-label:hero.markAria">
         <div class="orbit orbit--outer"></div><div class="orbit orbit--inner"></div>
         <div class="mark-disc"><img src="branding/licht-kreis-mark.svg" alt="Licht Kreis symbol"></div>
-        <span class="mark-caption mark-caption--top">LICHT KREIS · THE INNER CIRCLE</span>
-        <span class="mark-caption mark-caption--bottom">ORDER WITHIN THE UNSEEN</span>
+        <span class="mark-caption mark-caption--top" data-i18n="hero.capTop">LICHT KREIS · THE INNER CIRCLE</span>
+        <span class="mark-caption mark-caption--bottom" data-i18n="hero.capBottom">ORDER WITHIN THE UNSEEN</span>
         <span class="crosshair crosshair--one"></span><span class="crosshair crosshair--two"></span>
       </div>
-      <div class="hero__meta"><span>OBSERVING THE HOLLOW NIGHT</span><span class="gold-rule"></span><span>MEXICO</span></div>
+      <div class="hero__meta"><span data-i18n="hero.metaLeft">OBSERVING THE HOLLOW NIGHT</span><span class="gold-rule"></span><span data-i18n="hero.metaRight">MEXICO</span></div>
     </section>
 
     <section class="identity-section" id="identities">
       <div class="section-heading reveal">
-        <div><p class="eyebrow"><span class="eyebrow-line"></span> REGISTERED SIGNALS · RESTRICTED INDEX</p><h2>Two identities.<br><em>One circle.</em></h2></div>
-        <p class="section-note">Two distinct signatures have been recorded. Follow either trail to the places where each leaves its mark.</p>
+        <div><p class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="id.eyebrow">REGISTERED SIGNALS · RESTRICTED INDEX</span></p><h2 data-i18n-html="id.title">Two identities.<br><em>One circle.</em></h2></div>
+        <p class="section-note" data-i18n="id.note">Two distinct signatures have been recorded. Follow either trail to the places where each leaves its mark.</p>
       </div>
 
       <div class="operative-stage"><div class="identity-grid">
@@ -81,7 +82,7 @@
           <figure class="operative-art"><img src="branding/The_Foundation_Timeless_Nascence.webp" alt="Timeless Nascence character artwork" width="1200" height="503" loading="lazy"><figcaption>TIMELESS NASCENCE</figcaption></figure>
           <div class="identity-title"><span class="identity-index">01</span><h3>Reisbyfe</h3></div>
           <p class="operative-name">Reisbyfe Stridberg</p>
-          <p class="identity-subtitle">Primary designation · Public transmissions</p>
+          <p class="identity-subtitle" data-i18n="id.d1.sub">Primary designation · Public transmissions</p>
           <div class="card-rule"></div>
           <div class="link-list">
             <a class="social-link" href="https://anilist.co/user/Reisbyfe/" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/anilist.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">AniList</span><span class="social-handle">/user/Reisbyfe</span><span class="arrow">↗</span></a>
@@ -89,7 +90,7 @@
             <a class="social-link" href="https://steamcommunity.com/id/Reisbyfe/" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/steam.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">Steam</span><span class="social-handle">/id/Reisbyfe</span><span class="arrow">↗</span></a>
             <a class="social-link" href="https://www.youtube.com/@Reisbyfe" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/youtube.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">YouTube</span><span class="social-handle">@Reisbyfe</span><span class="arrow">↗</span></a>
           </div>
-          <div class="card-footer"><span>PRIMARY DESIGNATION</span><span class="footer-mark">LK — 01</span></div>
+          <div class="card-footer"><span data-i18n="id.d1.foot">PRIMARY DESIGNATION</span><span class="footer-mark">LK — 01</span></div>
         </article>
 
         <article class="identity-card identity-card--second reveal" data-tilt>
@@ -97,35 +98,36 @@
           <figure class="operative-art"><img src="branding/The_Foundation_Restored_Justice.webp" alt="Restored Justice character artwork" width="1200" height="503" loading="lazy"><figcaption>RESTORED JUSTICE</figcaption></figure>
           <div class="identity-title"><span class="identity-index">02</span><h3>Rhyscion</h3></div>
           <p class="operative-name">Bell Ashcroft</p>
-          <p class="identity-subtitle">Secondary designation · Otherworldly pursuits</p>
+          <p class="identity-subtitle" data-i18n="id.d2.sub">Secondary designation · Otherworldly pursuits</p>
           <div class="card-rule"></div>
           <div class="link-list">
             <a class="social-link" href="https://bsky.app/profile/rhyscion.bsky.social" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/bluesky.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">Bluesky</span><span class="social-handle">rhyscion.bsky.social</span><span class="arrow">↗</span></a>
             <a class="social-link" href="https://steamcommunity.com/id/Rhyscion" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/steam.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">Steam</span><span class="social-handle">/id/Rhyscion</span><span class="arrow">↗</span></a>
             <a class="social-link" href="https://www.youtube.com/@Rhyscion" target="_blank" rel="noreferrer"><span class="social-icon"><img src="branding/icons/youtube.svg" alt="" width="17" height="17" loading="lazy"></span><span class="social-name">YouTube</span><span class="social-handle">@Rhyscion</span><span class="arrow">↗</span></a>
           </div>
-          <div class="card-footer"><span>SECONDARY DESIGNATION</span><span class="footer-mark">LK — 02</span></div>
+          <div class="card-footer"><span data-i18n="id.d2.foot">SECONDARY DESIGNATION</span><span class="footer-mark">LK — 02</span></div>
         </article>
       </div></div>
     </section>
 
     <section class="elsewhere" id="elsewhere">
       <div class="elsewhere__left reveal">
-        <p class="eyebrow"><span class="eyebrow-line"></span> BEYOND THE KNOWN RECORD</p>
-        <h2>The archive<br><em>remains open.</em></h2>
+        <p class="eyebrow"><span class="eyebrow-line"></span> <span data-i18n="else.eyebrow">BEYOND THE KNOWN RECORD</span></p>
+        <h2 data-i18n-html="else.title">The archive<br><em>remains open.</em></h2>
       </div>
       <div class="elsewhere__right reveal">
-        <p>The circle extends beyond its registered identities. Here, experiments are preserved, tools are forged, and fragments of work are left in the open for those who know where to look.</p>
-        <a class="organization-link" href="https://github.com/Licht-Kreis" target="_blank" rel="noreferrer"><span class="org-icon"><img src="branding/icons/github.svg" alt="" width="21" height="21" loading="lazy"></span><span><strong>Enter the organization archive</strong><small>github.com/Licht-Kreis</small></span><span class="arrow">↗</span></a>
+        <p data-i18n="else.desc">The circle extends beyond its registered identities. Here, experiments are preserved, tools are forged, and fragments of work are left in the open for those who know where to look.</p>
+        <a class="organization-link" href="https://github.com/Licht-Kreis" target="_blank" rel="noreferrer"><span class="org-icon"><img src="branding/icons/github.svg" alt="" width="21" height="21" loading="lazy"></span><span><strong data-i18n="else.cta">Enter the organization archive</strong><small>github.com/Licht-Kreis</small></span><span class="arrow">↗</span></a>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <a class="footer-brand" href="#home"><img src="branding/licht-kreis-mark.svg" alt=""><span>LICHT KREIS</span></a>
-    <span class="footer-motto">THE NIGHT IS NEVER WITHOUT WITNESSES.</span>
+    <span class="footer-motto" data-i18n="footer.motto">THE NIGHT IS NEVER WITHOUT WITNESSES.</span>
     <span class="copyright">© <span id="year"></span> LICHT KREIS</span>
   </footer>
+  <script src="i18n.js?v=1"></script>
   <script src="script.js"></script>
 </body>
 </html>

@@ -21,10 +21,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../style.css?v=branding2">
-  <link rel="stylesheet" href="reader.css?v=401">
+  <link rel="stylesheet" href="../style.css?v=i18n1">
+  <link rel="stylesheet" href="reader.css?v=402">
 </head>
-<body class="archive-page">
+<body class="archive-page" data-title-key="meta.archive.title" data-desc-key="meta.archive.desc">
   <div class="ambient" aria-hidden="true">
     <div class="ambient__glow"></div>
     <svg class="xmb-wave wave-one" viewBox="0 0 1600 900" preserveAspectRatio="none">
@@ -39,26 +39,26 @@
   </div>
 
   <header class="archive-header">
-    <a href="../"><img src="../branding/licht-kreis-mark.svg" alt=""> LICHT KREIS / RETURN</a>
-    <span>INTELLIGENCE DIVISION</span>
+    <a href="../"><img src="../branding/licht-kreis-mark.svg" alt=""> <span data-i18n="arch.return">LICHT KREIS / RETURN</span></a>
+    <div class="archive-header-right"><span data-i18n="arch.division">INTELLIGENCE DIVISION</span><select class="lang-switch" aria-label="Language"></select></div>
   </header>
 
   <main>
-    <p class="eyebrow">RESTRICTED INDEX · PUBLIC TRANSMISSIONS</p>
-    <h1>Incoming transmissions.</h1>
-    <p>Signals gathered beyond the veil of the Hollow Night.</p>
+    <p class="eyebrow" data-i18n="arch.eyebrow">RESTRICTED INDEX · PUBLIC TRANSMISSIONS</p>
+    <h1 data-i18n="arch.title">Incoming transmissions.</h1>
+    <p data-i18n="arch.subtitle">Signals gathered beyond the veil of the Hollow Night.</p>
 
-    <nav id="channels" aria-label="Channels"></nav>
+    <nav id="channels" aria-label="Channels" data-i18n-attr="aria-label:arch.channelsAria"></nav>
 
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Search transmissions (/)" aria-label="Search transmissions">
-      <select id="view" aria-label="Gallery layout">
-        <option value="masonry">Masonry</option>
-        <option value="square">Square</option>
+      <input id="search" type="search" placeholder="Search transmissions (/)" aria-label="Search transmissions" data-i18n-attr="placeholder:arch.searchPlaceholder,aria-label:arch.searchAria">
+      <select id="view" aria-label="Gallery layout" data-i18n-attr="aria-label:arch.viewAria">
+        <option value="masonry" data-i18n="arch.view.masonry">Masonry</option>
+        <option value="square" data-i18n="arch.view.square">Square</option>
       </select>
-      <select id="sort" aria-label="Sort">
-        <option value="new">Newest first</option>
-        <option value="old">Oldest first</option>
+      <select id="sort" aria-label="Sort" data-i18n-attr="aria-label:arch.sortAria">
+        <option value="new" data-i18n="arch.sort.new">Newest first</option>
+        <option value="old" data-i18n="arch.sort.old">Oldest first</option>
       </select>
       <button id="saved" type="button">Saved</button>
       <button id="unread" type="button">Unread</button>
@@ -68,7 +68,7 @@
     </div>
 
     <div class="discovery">
-      <div id="types" class="choice-group" role="group" aria-label="Media filter"></div>
+      <div id="types" class="choice-group" role="group" aria-label="Media filter" data-i18n-attr="aria-label:arch.mediaFilterAria"></div>
       <div class="dashboard-actions">
         <button id="health" type="button">Archive health</button>
         <button id="activity" type="button">Archive activity</button>
@@ -92,7 +92,7 @@
     <div id="content"></div>
   </dialog>
 
-  <dialog id="lightbox" aria-label="Media viewer">
+  <dialog id="lightbox" aria-label="Media viewer" data-i18n-attr="aria-label:dlg.mediaViewer">
     <div class="light-toolbar">
       <span id="light-count" aria-live="polite"></span>
       <button id="light-close" type="button" aria-label="Close media viewer">Close ×</button>
@@ -107,7 +107,7 @@
 
   <dialog id="health-dialog" aria-labelledby="health-title">
     <div class="activity-heading">
-      <h2 id="health-title">Archive health</h2>
+      <h2 id="health-title" data-i18n="arch.health">Archive health</h2>
       <button id="health-close" type="button">Close ×</button>
     </div>
     <div id="health-content"></div>
@@ -115,12 +115,12 @@
 
   <dialog id="activity-dialog" aria-labelledby="activity-title">
     <div class="activity-heading">
-      <h2 id="activity-title">Archive activity</h2>
+      <h2 id="activity-title" data-i18n="arch.activity">Archive activity</h2>
       <button id="activity-close" type="button">Close</button>
     </div>
     <div class="backup-actions">
-      <button id="export-state" type="button">Export state JSON</button>
-      <button id="import-state" type="button">Import state JSON</button>
+      <button id="export-state" type="button" data-i18n="dlg.exportState">Export state JSON</button>
+      <button id="import-state" type="button" data-i18n="dlg.importState">Import state JSON</button>
       <input id="import-file" type="file" accept="application/json,.json" hidden>
       <span id="backup-status" class="meta" role="status"></span>
     </div>
@@ -129,7 +129,7 @@
 
   <dialog id="share-dialog" aria-labelledby="share-title">
     <div class="activity-heading">
-      <h2 id="share-title">Share transmission</h2>
+      <h2 id="share-title" data-i18n="dlg.shareTitle">Share transmission</h2>
       <button id="share-close" type="button">Close</button>
     </div>
     <div id="share-content"></div>
@@ -138,6 +138,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="reader.js?v=401" defer></script>
+  <script src="../i18n.js?v=1" defer></script>
+  <script src="reader.js?v=402" defer></script>
 </body>
 </html>
