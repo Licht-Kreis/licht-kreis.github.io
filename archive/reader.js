@@ -9,6 +9,7 @@ const CHANNEL_NAMES = {
   MyriaSands: 'MyriaSands',
   NTE: 'Neverness to Everness',
   ReCadence: 'Rewinding Cadence',
+  SilverPalace: 'Silver Palace',
 };
 
 const HLS_SRC = 'https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js';
