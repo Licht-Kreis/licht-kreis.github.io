@@ -8,6 +8,7 @@ const currentLocale = () => (window.LK_I18N ? window.LK_I18N.getLang() : undefin
 const CHANNEL_NAMES = {
   All: 'All',
   Ananta: 'Ananta',
+  BurnNorBlaze: 'Burn Nor Blaze',
   Miresi: 'Miresi: Invisible Future',
   MyriaSands: 'MyriaSands',
   NTE: 'Neverness to Everness',
