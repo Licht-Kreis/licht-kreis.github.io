@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="silk" x1="0" x2="1" y1=".4" y2=".6">
+      <stop stop-color="#869bc8" stop-opacity=".55"/>
+      <stop offset=".32" stop-color="#252733" stop-opacity=".03"/>
+      <stop offset=".55" stop-color="#858eaa" stop-opacity=".27"/>
+      <stop offset=".72" stop-color="#bac8e3" stop-opacity=".45"/>
+      <stop offset=".87" stop-color="#7383a5" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#d5e2fa" stop-opacity=".75"/>
+    </linearGradient>
+    <linearGradient id="shade" x2=".15" y2="1">
+      <stop stop-color="#94b4e0" stop-opacity=".06"/>
+      <stop offset=".6" stop-color="#a6b3d4" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#465378" stop-opacity="0"/>
+    </linearGradient>
+    <path id="fold" d="M-80 261C300 194 408 630 813 452S1205 85 1710 231"/>
+    <path id="edge" d="M-80 169C274 232 430 576 820 428S1200 195 1710 297"/>
+    <g id="bundle" stroke-width=".7">
+      <use href="#fold"/><use href="#fold" y="4"/><use href="#fold" y="9"/>
+      <use href="#fold" y="15"/><use href="#fold" y="22"/><use href="#fold" y="30"/>
+      <use href="#fold" y="39"/><use href="#fold" y="49"/>
+    </g>
+  </defs>
+  <path fill="url(#shade)" d="M-80 261C300 194 408 630 813 452S1205 85 1710 231L1710 347C1200 215 1053 383 811 464S284 187-80 261"/>
+  <path fill="url(#silk)" opacity=".23" d="M-80 242C270 246 408 604 813 452S1205 125 1710 242C1200 98 1130 317 813 452S304 182-80 242"/>
+  <path fill="url(#silk)" opacity=".28" d="M-60 157C230 170 514 603 843 441S1362 547 1690 215C1340 440 1180 203 843 441S112 232-60 157"/>
+  <g stroke="url(#silk)">
+    <use href="#bundle" opacity=".55"/>
+    <use href="#bundle" transform="translate(0 48) scale(1 .89)" opacity=".47"/>
+    <use href="#bundle" transform="translate(0 -90) scale(1 1.17)" opacity=".4"/>
+    <use href="#edge"/>
+    <use href="#edge" y="6" opacity=".5"/>
+    <use href="#edge" y="-8" opacity=".5"/>
+    <use href="#fold" stroke-width="2"/>
+  </g>
+  <path stroke="#efce8b" opacity=".65" d="M-80 291C237 94 544 697 868 453S1250 304 1700 105"/>
+</svg>

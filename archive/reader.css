@@ -183,7 +183,7 @@ button[hidden] {
   min-height: 48px;
 }
 
-#channels .channel-avatar {
+.channel-avatar {
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -258,17 +258,40 @@ button[hidden] {
 /* Gallery & cards */
 #gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
   align-items: start;
-  gap: 18px;
+  gap: var(--gutter, 18px);
 }
 
-.masonry-column {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
+#gallery.masonry {
+  grid-auto-rows: 4px;
+  row-gap: 0;
 }
+
+.masonry .card {
+  grid-row-end: span 115;
+  margin-bottom: 16px;
+}
+
+#gallery.square {
+  align-items: stretch;
+}
+
+.gallery-preview {
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+  min-height: 108px;
+  width: 100%;
+  background: #090b0e;
+}
+
+.gallery-preview .tile-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gallery-preview small { z-index: 1 }
 
 .card {
   position: relative;
@@ -431,10 +454,10 @@ button[hidden] {
 }
 
 /* Square grid mode */
-.square {
+#gallery.square {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 18px;
+  gap: var(--gutter, 18px);
 }
 
 .square .card {
@@ -985,7 +1008,7 @@ body:has(dialog[open]) {
 }
 
 @media (max-width: 600px) {
-  .archive-header span {
+  .archive-header a span {
     display: none;
   }
   main {
@@ -1089,4 +1112,110 @@ body:has(dialog[open]) {
     bottom: 16px;
     max-width: none;
   }
+}
+
+/* Keep discovery within reach on narrow screens, even with long channel names. */
+.archive-page main { padding-top: clamp(22px, 3vw, 42px) }
+.archive-page h1 { font-size: clamp(30px, 4vw, 58px); line-height: 1.16; overflow-wrap: anywhere }
+.archive-page main > h1 + p { color: var(--muted); margin-top: 8px }
+.archive-page :is(.toolbar, #channels, .dashboard-actions) { font-size: 14px; gap: 8px }
+.archive-page :is(.toolbar, #channels) { margin: 16px 0 }
+.archive-page :is(.toolbar, .dashboard-actions) button { padding-inline: 10px }
+.archive-page #channels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  margin-top: 24px;
+}
+.archive-page #channels button {
+  padding: 7px 12px;
+  text-align: left;
+  justify-content: start;
+  line-height: 1.3;
+}
+#channels .channel-count { margin-left: auto; border: 0; background: #85858540; padding: 3px 7px; opacity: 1 }
+#channels :is(img,svg) { flex: none }
+.dashboard-actions { margin-left: auto }
+.toolbar input { font-size: 15px }
+.choice-group button { min-height: 36px }
+.actions :is(button, a) { min-height: 36px }
+.body > .meta { margin-top: 6px; overflow-wrap: anywhere }
+.body .actions { margin-top: 14px }
+.detail-header, .activity-heading { flex-wrap: wrap }
+.activity-heading h2 { overflow-wrap: anywhere }
+#light-stage { grid-template-columns: minmax(0,1fr) }
+#detail-author { min-width: 0 }
+#channels button:focus-visible, .choice-group button:focus-visible { outline-offset: -3px }
+@media (max-width: 1080px) {
+  .archive-page #channels, .archive-page #types {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #ffffff40 transparent;
+  }
+  .archive-page #channels button { flex: none; scroll-snap-align: start }
+  .toolbar { justify-content: flex-start }
+  .toolbar .choice-group { flex-wrap: nowrap }
+  .toolbar > button { flex: auto }
+  .archive-header-right > span { display: none }
+}
+@media (max-width: 820px) {
+  .archive-page #types { flex: 1 1 100%; min-width: 0 }
+  .dashboard-actions { margin: 0; width: 100% }
+  .dashboard-actions button { flex: 1; padding: 8px; min-height: 42px }
+  .archive-page .toolbar input { flex-basis: 100%; font-size: 16px }
+  .toolbar .choice-group { flex: 1 1 auto }
+  .toolbar .choice-group button { flex: 1; white-space: normal }
+}
+@media (max-width: 630px) {
+  .archive-page .toolbar {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0,1fr));
+    gap: 6px;
+    margin-block: 10px;
+  }
+  .toolbar #search { grid-column: 1/-1; width: 100% }
+  .toolbar .choice-group { grid-column: span 5; min-width: 0; gap: 0; align-self: stretch }
+  .archive-page .toolbar .choice-group button { padding: 5px; font-size: 12px; min-width: 0 }
+  .toolbar .choice-group .ui-icon { display: none }
+  .toolbar > button { grid-column: span 2; min-height: 42px }
+  .toolbar > button .ui-icon { width: 19px; height: 19px }
+  .toolbar > button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .archive-page .discovery { gap: 8px; margin-block: 10px }
+  #types button { flex: auto; padding: 6px 9px }
+  .archive-page #channels { margin: 16px 0 10px }
+  .archive-page #channels button { min-height: 44px }
+  .archive-page .eyebrow { font-size: 10px }
+  .archive-page main > h1 + p { font-size: 14px }
+  .archive-page #status { font-size: 11px }
+  .activity-row-head { flex-wrap: wrap }
+  .activity-heading h2 { font-size: 22px }
+  .light-nav { flex-wrap: wrap }
+  .archive-page .activity-tile { min-width: 0; overflow-wrap: anywhere }
+}
+@media (max-width: 440px) {
+  .toolbar .choice-group span { overflow-wrap: anywhere }
+  .dashboard-actions button { font-size: 13px }
+}
+
+/* Avoid orphaned toolbar actions at intermediate widths. */
+@media (min-width: 821px) and (max-width: 1450px) {
+  #refresh, #notify { min-width: 44px }
+  #refresh span, #notify span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+}
+@media (min-width: 821px) and (max-width: 1210px) {
+  .toolbar > button { flex: 1 }
+  .toolbar .choice-group { flex-wrap: nowrap }
+  .toolbar #search { flex-basis: 40% }
+  .toolbar #saved { margin-left: auto }
+}
+@media (max-width: 630px) {
+  [data-theme="metro"] .archive-page .toolbar .choice-group button { font-size: 12px }
 }

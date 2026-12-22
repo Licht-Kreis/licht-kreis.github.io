@@ -55,10 +55,10 @@ let unreadOnly = false;
 let posts = [];
 let list = [];
 let snapshot = {};
-let columns = [];
 let shown = 0;
 let busy = false;
 let restored = false;
+let refreshing = false;
 let loadedMonths = new Set();
 let searchTimer = null;
 let lastTriggerCard = null;
@@ -350,11 +350,12 @@ function icon(name) {
 
 function decorate(btn, glyph, label) {
   btn.replaceChildren(icon(glyph), el('span', label));
+  if (btn.parentElement?.classList.contains('toolbar') && btn.id !== 'notify') btn.title = label;
   return btn;
 }
 
 function reducedMotion() {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return document.documentElement.dataset.still === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /* ---------- Precomputed post metadata ---------- */
@@ -397,9 +398,10 @@ function preprocessPost(post) {
   post._poll = pollOptions;
   post._article = findArticle(post);
   post._quotes = quotes;
-  post._hasImage = mediaItems.some((m) => m.type === 'image');
-  post._hasVideo = mediaItems.some((m) => m.type.startsWith('video'));
-  post._hasPoll = pollOptions.length > 0;
+  post._previews = mediaItems.length ? mediaItems : quotes.flatMap(q => q._media);
+  post._hasImage = post._previews.some((m) => m.type === 'image');
+  post._hasVideo = post._previews.some((m) => m.type.startsWith('video'));
+  post._hasPoll = pollOptions.length > 0 || quotes.some(q => q._poll.length);
   post._timestamp = Date.parse(post.date) || 0;
   post._search = [
     post.title,
@@ -431,7 +433,7 @@ function displayText(obj) {
 function readUrlState() {
   const params = new URLSearchParams(location.search);
   const ch = params.get('channel');
-  if (ch && CHANNEL_NAMES[ch]) channel = ch;
+  if (ch && Object.hasOwn(CHANNEL_NAMES, ch)) channel = ch;
   const k = params.get('kind');
   if (['all', 'image', 'video', 'poll', 'text'].includes(k)) kind = k;
   const s = params.get('sort');
@@ -514,6 +516,8 @@ function cleanupMedia(root) {
 function openDialog(dialog) {
   dialog.classList.remove('closing');
   dialog.showModal();
+  dialog.scrollTop = 0;
+  document.dispatchEvent(new Event('lk:dialog'));
 }
 
 function closeDialog(dialog) {
@@ -522,6 +526,7 @@ function closeDialog(dialog) {
   cleanupMedia(dialog);
   setTimeout(() => {
     dialog.close();
+    document.dispatchEvent(new Event('lk:dialog'));
     dialog.classList.remove('closing');
   }, reducedMotion() ? 0 : 220);
 }
@@ -605,7 +610,7 @@ function videoPanel(item, post) {
   if (VIDEO_RE.test(href) && !video.canPlayType('application/vnd.apple.mpegurl')) {
     loadHlsLibrary()
       .then((Hls) => {
-        if (!video.isConnected) return;
+        if (!video.isConnected || video.closest('dialog.closing')) return;
         if (!Hls.isSupported()) throw Error('HLS not supported');
         const hls = new Hls();
         players.set(video, hls);
@@ -735,7 +740,7 @@ function renderRichPanels(obj) {
 
 function authorLine(post) {
   const wrap = el('div', '', 'author-line');
-  const avatar = safeHttpsUrl(post.avatar);
+  const avatar = safeHttpsUrl(post.avatar) || safeHttpsUrl(snapshot.channels?.[post.channel]?.avatar);
   if (avatar) {
     const img = el('img');
     img.src = avatar;
@@ -803,7 +808,7 @@ function shareButton(post) {
             }
           }),
           'copy',
-          'Copy'
+          tr('dlg.copy')
         );
         row.append(el('strong', label), input, copy);
         container.append(row);
@@ -814,7 +819,7 @@ function shareButton(post) {
       openDialog($('share-dialog'));
     }),
     'share',
-    'Share'
+    tr('dlg.share')
   );
 }
 
@@ -863,6 +868,58 @@ function openDetails(post, triggerEl = null) {
   openDialog($('detail'));
 }
 
+function createPreview(post) {
+  const wrap = el('div', '', 'media');
+  const items = post._previews;
+  const previews = items.map(m => m.type === 'video' ? m.poster : m.url)
+    .map(safeHttpsUrl).filter(Boolean);
+  if (previews.length > 1 && window.LK_TILES) {
+    // The first loaded frame sets the footprint. Swapping media never moves the grid.
+    const tile = el('div', '', 'tile-viewport');
+    tile.setAttribute('aria-hidden', 'true');
+    wrap.classList.add('gallery-preview');
+    for (const [index, url] of previews.entries()) {
+      const face = el('span', '', 'tile-face');
+      const img = el('img');
+      img.alt = '';
+      img.decoding = 'async';
+      face.hidden = index !== 0;
+      if (!index) {
+        img.loading = 'lazy';
+        img.onload = () => {
+          wrap.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
+          if (tile.isConnected) window.LK_TILES.register(tile);
+        };
+        img.onerror = () => {
+          // Fall through to the next image without mutating detail attachments.
+          const candidate = tile.querySelector('[data-preview]');
+          if (candidate) {
+            img.src = candidate.dataset.preview;
+            candidate.parentElement.remove();
+            counter.textContent = '1 / ' + tile.children.length;
+          } else {
+            wrap.replaceChildren(el('div', tr('dlg.mediaCount', { count: items.length }), 'media-placeholder'));
+          }
+        };
+        img.src = url;
+      } else {
+        img.dataset.preview = url;
+      }
+      face.append(img);
+      tile.append(face);
+    }
+    const counter = el('small', '1 / ' + previews.length);
+    counter.dataset.position = '';
+    wrap.append(tile, counter);
+  } else {
+    wrap.append(renderMediaElement(items[0], true));
+    if (items.length > 1 || post._hasVideo) {
+      wrap.append(el('small', `${post._hasVideo ? '▶ · ' : ''}${tr('dlg.mediaCount', { count: items.length })}`));
+    }
+  }
+  return wrap;
+}
+
 function createCard(post) {
   const cardEl = el('article', '', 'card');
   cardEl.dataset.postId = post.id;
@@ -879,19 +936,11 @@ function createCard(post) {
   cardEl.append(stateBadge);
   markCardState(cardEl, post);
 
-  const items = post._media;
-  if (items.length) {
-    const wrap = el('div', '', 'media');
-    wrap.append(renderMediaElement(items[0], true));
-    if (items.length > 1 || post._hasVideo) {
-      wrap.append(el('small', `${post._hasVideo ? '▶ · ' : ''}${tr('dlg.mediaCount', { count: items.length })}`));
-    }
-    cardEl.append(wrap);
-  }
+  if (post._previews.length) cardEl.append(createPreview(post));
 
   const body = el('div', '', 'body');
-  body.append(authorLine(post), el('div', post.date ? new Date(post.date).toLocaleString() : '', 'meta'));
-  const snippet = (post.text || post.title || '').replace(/\s+/g, ' ').trim();
+  body.append(authorLine(post), el('div', post.date ? new Date(post.date).toLocaleString(currentLocale()) : '', 'meta'));
+  const snippet = displayText(post).replace(/\s+/g, ' ').trim();
   body.append(el('p', snippet.length > 180 ? `${snippet.slice(0, 177)}…` : snippet));
 
   const metrics = Object.entries(post.metrics || {})
@@ -917,7 +966,11 @@ function createCard(post) {
   body.append(actions);
   cardEl.append(body);
   cardEl.onclick = (e) => {
-    if (!e.target.closest('button,a,video')) openDetails(post, cardEl);
+    // Saving re-renders the icon and label before this event bubbles. The
+    // original event path still contains the button even if its child is gone.
+    if (!e.composedPath().some(node => node.matches?.('button,a,video'))) {
+      openDetails(post, cardEl);
+    }
   };
   return cardEl;
 }
@@ -929,7 +982,7 @@ function matchesKind(post) {
   if (kind === 'video') return post._hasVideo;
   if (kind === 'image') return post._hasImage;
   if (kind === 'poll') return post._hasPoll;
-  return !post._media.length;
+  return !post._previews.length && !post._hasPoll;
 }
 
 function updateCounts() {
@@ -943,13 +996,20 @@ function updateCounts() {
   const channelKeys = Object.keys(CHANNEL_NAMES);
   [...$('channels').children].forEach((btn, i) => {
     const key = channelKeys[i];
-    btn.replaceChildren(
-      channelAvatar(key),
-      el('span', chName(key)),
-      el('span', String(unreadByChannel[key] || 0), 'channel-count')
-    );
+    if (!btn.querySelector('.channel-count') || btn.dataset.avatar !== (snapshot.channels?.[key]?.avatar || '')) {
+      btn.dataset.avatar = snapshot.channels?.[key]?.avatar || '';
+      btn.replaceChildren(channelAvatar(key), el('span'), el('span', '', 'channel-count'));
+    }
+    btn.children[1].textContent = chName(key);
+    btn.children[2].textContent = String(unreadByChannel[key] || 0);
     btn.setAttribute('aria-pressed', String(key === channel));
   });
+  const chosen = $('channels').querySelector('[aria-pressed="true"]');
+  if (chosen && $('channels').scrollWidth > $('channels').clientWidth) {
+    const strip = $('channels');
+    const offset = chosen.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    if (offset < 0 || offset + chosen.offsetWidth > strip.clientWidth) strip.scrollLeft += offset;
+  }
   decorate($('unread'), 'unread', tr('arch.unreadCount', { count: unreadByChannel.All }));
   $('unread').setAttribute('aria-pressed', String(unreadOnly));
   $('saved').setAttribute('aria-pressed', String(savedOnly));
@@ -979,43 +1039,45 @@ function updateStatus() {
   $('status').textContent = parts.join(' · ');
 }
 
+// Keep the DOM in chronological order. Size rows from observed border boxes
+// instead of forcing layout after every insertion or remounting on resize.
+const cardSizes = 'ResizeObserver' in window ? new ResizeObserver(entries => {
+  // Four-pixel tracks with a 16px gap between cards.
+  for (const entry of entries) {
+    const card = entry.target;
+    if (!card.isConnected) continue;
+    const height = entry.borderBoxSize?.[0]?.blockSize || card.offsetHeight;
+    const span = 'span ' + Math.ceil((height + 16) / 4);
+    if (card.style.gridRowEnd !== span) card.style.gridRowEnd = span;
+  }
+}) : null;
+
 function appendCards() {
   if (busy) return;
   busy = true;
-  const end = Math.min(shown + 20, list.length);
-  for (; shown < end; shown++) {
-    const cardEl = createCard(list[shown]);
-    if (columns.length) {
-      const target = columns.reduce((a, b) =>
-        a.getBoundingClientRect().height <= b.getBoundingClientRect().height ? a : b
-      );
-      target.append(cardEl);
-    } else {
-      $('gallery').append(cardEl);
+  try {
+    const end = Math.min(shown + 20, list.length);
+    const batch = document.createDocumentFragment();
+    for (; shown < end; shown++) {
+      const card = createCard(list[shown]);
+      batch.append(card);
+      if ($('gallery').classList.contains('masonry')) cardSizes.observe(card);
     }
+    $('gallery').append(batch);
+    $('more').hidden = shown >= list.length;
+    updateHistoryButton();
+    updateStatus();
+  } finally {
+    busy = false;
   }
-  $('more').hidden = shown >= list.length;
-  updateHistoryButton();
-  updateStatus();
-  busy = false;
 }
 
 function layout() {
   const gallery = $('gallery');
+  window.LK_TILES?.release(gallery);
+  cardSizes?.disconnect();
   gallery.replaceChildren();
-  columns = [];
-  gallery.className = $('view').value === 'square' ? 'square' : '';
-  if (!gallery.className) {
-    const count = Math.max(1, Math.floor((gallery.clientWidth + 18) / 288));
-    gallery.style.gridTemplateColumns = `repeat(${count},minmax(0,1fr))`;
-    for (let i = 0; i < count; i++) {
-      const col = el('div', '', 'masonry-column');
-      columns.push(col);
-      gallery.append(col);
-    }
-  } else {
-    gallery.style.gridTemplateColumns = '';
-  }
+  gallery.className = $('view').value === 'square' ? 'square' : (cardSizes && list.length ? 'masonry' : '');
   shown = 0;
   appendCards();
   if (!list.length) gallery.append(el('p', tr('status.empty')));
@@ -1055,19 +1117,27 @@ function reset({ skipAnimation = false } = {}) {
 /* ---------- Data loading & sharded history ---------- */
 
 async function refresh() {
+  if (refreshing) return;
+  refreshing = true;
+  $('refresh').disabled = true;
   $('status').textContent = tr('status.retrieving');
   try {
     const res = await fetch(`feeds.json?${Date.now()}`);
     if (!res.ok) throw Error('Snapshot unavailable');
-    snapshot = await res.json();
+    const data = await res.json();
+    const incoming = data.posts.map(preprocessPost);
+    snapshot = data;
     loadedMonths = new Set();
-    posts = (snapshot.posts || []).map(preprocessPost);
+    posts = incoming;
     handleNewPostsCheck(posts, snapshot, { fromPoll: false });
     lastPollAt = Date.now();
     reset();
     restorePosition();
   } catch (err) {
     $('status').textContent = tr('status.snapshotErr', { msg: err.message });
+  } finally {
+    refreshing = false;
+    $('refresh').disabled = false;
   }
 }
 
@@ -1076,11 +1146,13 @@ async function loadNextHistoryShard() {
   if (!remaining.length) return;
   const next = remaining[0];
   const btn = $('load-history');
+  const sourceSnapshot = snapshot;
   btn.disabled = true;
   try {
     const res = await fetch(`${next.path}?${Date.now()}`);
     if (!res.ok) throw Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (sourceSnapshot !== snapshot) return;
     const existingIds = new Set(posts.map((p) => p.id));
     for (const raw of data.posts || []) {
       if (!existingIds.has(raw.id)) {
@@ -1089,7 +1161,9 @@ async function loadNextHistoryShard() {
       }
     }
     loadedMonths.add(next.path);
+    const limit = shown;
     reset({ skipAnimation: true });
+    while (shown < limit && shown < list.length) appendCards();
   } catch (err) {
     $('status').textContent = tr('status.shardErr', { month: next.month, msg: err.message });
   } finally {
@@ -1158,7 +1232,7 @@ function renderActivity() {
   for (const [label, value] of [
     [tr('act.visits'), activity.visits],
     [tr('act.opens'), activity.opens],
-    [tr('act.distinct'), new Set([...activity.ids, ...read]).size],
+    [tr('act.distinct'), new Set(activity.ids).size],
     [tr('act.readIn'), readCount],
     [tr('act.unreadIn'), posts.length - readCount],
     [tr('act.savedIn'), posts.filter((p) => saved.has(p.id)).length],
@@ -1177,7 +1251,7 @@ function renderActivity() {
     ['image', tr('arch.type.image'), (p) => p._hasImage],
     ['video', tr('arch.type.video'), (p) => p._hasVideo],
     ['poll', tr('arch.type.poll'), (p) => p._hasPoll],
-    ['text', tr('arch.type.text'), (p) => !p._media.length],
+    ['text', tr('arch.type.text'), (p) => !p._previews.length && !p._hasPoll],
   ]) {
     container.append(renderActivityRow(label, posts.filter(test), icon(key)));
   }
@@ -1281,9 +1355,9 @@ function restorePosition() {
   restored = true;
   try {
     const state = JSON.parse(sessionStorage.getItem('lk-position') || 'null');
-    if (!state) return;
+    if (!state || state.url !== location.href) return;
     while (shown < Math.min(state.shown, list.length)) appendCards();
-    requestAnimationFrame(() => scrollTo(0, state.y));
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollTo({ top: state.y, behavior: 'instant' })));
   } catch {
     /* ignore */
   }
@@ -1291,7 +1365,7 @@ function restorePosition() {
 
 window.addEventListener('pagehide', () => {
   try {
-    sessionStorage.setItem('lk-position', JSON.stringify({ y: scrollY, shown }));
+    sessionStorage.setItem('lk-position', JSON.stringify({ url: location.href, y: scrollY, shown }));
   } catch {
     /* ignore */
   }
@@ -1403,8 +1477,7 @@ $('mark-all-read').onclick = () => {
   persist();
   updateCounts();
   for (const cardEl of $('gallery').querySelectorAll('article')) {
-    const post = posts.find((p) => p.id === cardEl.dataset.postId);
-    if (post) markCardState(cardEl, post);
+    markCardState(cardEl, { id: cardEl.dataset.postId });
   }
   if (unreadOnly) reset({ skipAnimation: true });
 };
@@ -1498,25 +1571,6 @@ const fullscreenBtn = decorate(
 );
 $('light-close').before(fullscreenBtn);
 
-for (const [id, glyph, label] of [
-  ['saved', 'saved', tr('arch.saved')],
-  ['mark-all-read', 'read', tr('arch.markAllRead')],
-  ['notify', 'bellOff', tr('arch.alerts')],
-  ['refresh', 'refresh', tr('arch.refresh')],
-  ['health', 'health', tr('arch.health')],
-  ['activity', 'poll', tr('arch.activity')],
-  ['more', 'next', tr('arch.loadMore')],
-  ['close', 'close', tr('dlg.close')],
-  ['light-close', 'close', tr('dlg.close')],
-  ['light-prev', 'prev', tr('dlg.prev')],
-  ['light-next', 'next', tr('dlg.next')],
-  ['health-close', 'close', tr('dlg.close')],
-  ['activity-close', 'close', tr('dlg.close')],
-  ['share-close', 'close', tr('dlg.close')],
-]) {
-  decorate($(id), glyph, label);
-}
-
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(
     (entries) => {
@@ -1525,16 +1579,6 @@ if ('IntersectionObserver' in window) {
     { rootMargin: '250px' }
   ).observe($('sentinel'));
 }
-
-let lastWidth = innerWidth;
-window.addEventListener('resize', () => {
-  if (Math.abs(innerWidth - lastWidth) > 50) {
-    lastWidth = innerWidth;
-    const prevShown = shown;
-    layout();
-    while (shown < prevShown && shown < list.length) appendCards();
-  }
-});
 
 document.addEventListener('keydown', (e) => {
   if (
@@ -1590,13 +1634,16 @@ function refreshStaticLabels() {
   updateCounts();
   updateHistoryButton();
   updateStatus();
-  if (posts.length) reset({ skipAnimation: true });
+  if (posts.length) {
+    const limit = shown;
+    reset({ skipAnimation: true });
+    while (shown < limit && shown < list.length) appendCards();
+  }
 }
 
 document.addEventListener('lk:langchange', refreshStaticLabels);
 refreshStaticLabels();
 
-updateNotifyButton();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && notifyEnabled && Date.now() - lastPollAt > 2 * 60 * 1000) {
     checkForNewPosts();

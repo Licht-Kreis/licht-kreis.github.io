@@ -78,7 +78,9 @@ def providers() -> list[str]:
 
 
 def safe_url(raw: str | None, base: str = BASE_PROVIDER) -> str | None:
-    joined = urljoin(base, raw or "")
+    if not raw or not raw.strip():
+        return None
+    joined = urljoin(base, raw.strip())
     parsed = urlparse(joined)
     return joined if parsed.scheme == "https" and parsed.hostname else None
 
@@ -310,6 +312,11 @@ def enrich_post(post: dict, cooldowns: dict[str, float]) -> bool:
     if not tweet_id:
         return False
 
+    has_thumb = any(m["type"] == "video-thumbnail" for m in post["media"])
+    # A skipped request must not push the retry out by a day.
+    if not has_thumb and cooldowns.get("fxtwitter", 0) > now_utc().timestamp():
+        return False
+
     videos: list[dict] = []
     metrics: dict[str, int] = {}
     used_provider: str | None = None
@@ -352,7 +359,6 @@ def enrich_post(post: dict, cooldowns: dict[str, float]) -> bool:
             print(f"FxTwitter {tweet_id}: {type(err).__name__}: {err}")
 
     # Fall back to the post's recorded RSS provider first, then configured providers.
-    has_thumb = any(m["type"] == "video-thumbnail" for m in post["media"])
     if not videos and has_thumb:
         fallback_bases: list[str] = []
         recorded = post.get("rss_provider")
@@ -404,6 +410,11 @@ def enrich_post(post: dict, cooldowns: dict[str, float]) -> bool:
         else:
             post["media"] = unique_media(post["media"] + videos)
 
+    if not used_provider:
+        # No request completed successfully. Keep the last good enrichment and
+        # let the provider cooldown govern retries for a throttled endpoint.
+        if rate_limited or cooldowns.get("fxtwitter", 0) > now_utc().timestamp():
+            return rate_limited
     post.setdefault("metrics", {}).update(metrics)
     post["enrichment"] = {
         "attempted": now_utc().isoformat(),
@@ -458,14 +469,23 @@ def load_existing_posts() -> tuple[dict, list[dict]]:
         if ARCHIVE_PATH.exists()
         else {"posts": []}
     )
-    all_posts = list(snapshot.get("posts", []))
-    if HISTORY_DIR.exists():
-        for shard in sorted(HISTORY_DIR.glob("*.json")):
-            try:
-                shard_data = json.loads(shard.read_text(encoding="utf-8"))
-                all_posts.extend(shard_data.get("posts", []))
-            except Exception as err:
-                print(f"Warning: could not read {shard}: {err}")
+    # Never run the orphan cleanup after an incomplete read of the archive.
+    if not isinstance(snapshot.get("posts"), list):
+        raise ValueError("Invalid archive snapshot")
+    all_posts = list(snapshot["posts"])
+    expected = {entry["path"]: entry["count"] for entry in snapshot.get("archive_months", [])}
+    shards = sorted(HISTORY_DIR.glob("*.json"))
+    missing = expected.keys() - {f"history/{path.name}" for path in shards}
+    if missing:
+        raise FileNotFoundError(f"Missing archive shards: {sorted(missing)}")
+    for shard in shards:
+        shard_data = json.loads(shard.read_text(encoding="utf-8"))
+        if not isinstance(shard_data.get("posts"), list):
+            raise ValueError(f"Invalid posts in {shard}")
+        count = expected.get(f"history/{shard.name}")
+        if count is not None and len(shard_data["posts"]) != count:
+            raise ValueError(f"Post count mismatch in {shard}")
+        all_posts.extend(shard_data["posts"])
     return snapshot, all_posts
 
 
@@ -577,9 +597,13 @@ def main() -> None:
     )
 
     enrich_limit = max(0, min(30, int(os.getenv("LK_ENRICH_LIMIT", "12"))))
+    if cooldowns.get("fxtwitter", 0) > now_utc().timestamp():
+        pending = [p for p in pending if any(m["type"] == "video-thumbnail" for m in p["media"])]
     for p in pending[:enrich_limit]:
+        previous = p.get("enrichment")
         rate_limited = enrich_post(p, cooldowns)
-        last_enrichment = now_utc().isoformat()
+        if p.get("enrichment") is not previous and p["enrichment"]["provider"]:
+            last_enrichment = p["enrichment"]["attempted"]
         if rate_limited:
             print("FxTwitter rate-limited; stopping enrichment batch for this run.")
             break

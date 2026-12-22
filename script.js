@@ -1,64 +1,83 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('visible');
-      revealObserver.unobserve(entry.target);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const links = [...document.querySelectorAll('.nav-link[href^="#"]')];
+const sections = [document.querySelector('.start'), ...links.slice(1).map(a => document.querySelector(a.hash))];
+function highlightSection() {
+  const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+  let index = 0;
+  sections.forEach((section, i) => {
+    if (atEnd || section.getBoundingClientRect().top <= innerHeight * 0.4) index = i;
+  });
+  links.forEach((link, i) => {
+    link.classList.toggle('active', i === index);
+    if (i === index) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  });
+}
+highlightSection();
+window.addEventListener('scroll', highlightSection, { passive: true });
+window.addEventListener('resize', highlightSection);
+document.addEventListener('lk:langchange', highlightSection);
+
+if ('IntersectionObserver' in window && !reduced.matches && document.documentElement.dataset.still !== 'true') {
+  const reveal = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      target.classList.add('visible');
+      reveal.unobserve(target);
     }
   });
-}, { threshold: 0.14 });
-document.querySelectorAll('.reveal').forEach((el, i) => {
-  el.style.transitionDelay = `${Math.min(i % 3, 2) * 100}ms`;
-  revealObserver.observe(el);
-});
+  document.querySelectorAll('.reveal').forEach(el => reveal.observe(el));
+  document.documentElement.classList.add('revealing');
+}
 
-const navLinks = [...document.querySelectorAll('.nav-link')];
-const sections = ['home', 'identities', 'elsewhere'].map(id => document.getElementById(id));
-const sectionObserver = new IntersectionObserver(entries => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      navLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${entry.target.id}`));
-    }
-  });
-}, { rootMargin: '-35% 0px -55% 0px' });
-sections.forEach(section => sectionObserver.observe(section));
+// Keep the alternate faces in sync with the actual social accounts.
+for (const anchor of document.querySelectorAll('.shortcut[href^="#"]')) {
+  const services = anchor.querySelector('.services');
+  for (const icon of document.querySelectorAll(anchor.hash + ' .social-icon img')) {
+    services.append(icon.cloneNode());
+  }
+}
+for (const tile of document.querySelectorAll('.shortcut:not(.transmissions) .tile-viewport')) {
+  window.LK_TILES?.register(tile);
+}
 
-// Gentle 3D pointer tilt on large screens; caches layout rect and batches via rAF.
-if (window.matchMedia('(pointer:fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  document.querySelectorAll('[data-tilt]').forEach(card => {
-    let rect = null;
-    let rafId = null;
-    let nextX = 0;
-    let nextY = 0;
-
-    const updateRect = () => {
-      rect = card.getBoundingClientRect();
-    };
-
-    card.addEventListener('pointerenter', updateRect, { passive: true });
-    card.addEventListener('pointermove', event => {
-      if (!rect) updateRect();
-      nextX = (event.clientX - rect.left) / rect.width - 0.5;
-      nextY = (event.clientY - rect.top) / rect.height - 0.5;
-      if (rafId !== null) return;
-      rafId = requestAnimationFrame(() => {
-        card.style.transform = `perspective(900px) rotateX(${nextY * -2.2}deg) rotateY(${nextX * 2.2}deg) translateY(-3px)`;
-        rafId = null;
-      });
-    }, { passive: true });
-
-    const clearRect = () => { rect = null; };
-    window.addEventListener('resize', clearRect, { passive: true });
-    window.addEventListener('scroll', clearRect, { passive: true });
-
-    card.addEventListener('pointerleave', () => {
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-        rafId = null;
+// Pages supplies a compact index. A plain source checkout also runs without a build.
+async function initArchiveTile() {
+  const anchor = document.querySelector('.transmissions');
+  try {
+    const response = await fetch(anchor.dataset.source);
+    if (!response.ok) return;
+    const snapshot = await response.json();
+    const post = snapshot.posts?.[0];
+    if (!post) return;
+    const count = Object.keys(snapshot.rss_health || snapshot.channels || {}).length;
+    function translate() {
+      if (count && window.LK_I18N) {
+        document.getElementById('feed-count').textContent = LK_I18N.t('ui.channels', { count });
       }
-      rect = null;
-      card.style.transform = '';
-    }, { passive: true });
-  });
+    }
+    translate();
+    document.addEventListener('lk:langchange', translate);
+    document.getElementById('latest-channel').textContent = post.author || post.channel;
+    document.getElementById('latest-title').textContent = (post.text || post.title || '').slice(0, 140);
+    window.LK_TILES?.register(anchor.querySelector('.tile-viewport'));
+  } catch { /* The archive remains a normal navigation link when disconnected. */ }
+}
+initArchiveTile();
+
+// One pointer sample per frame. Metro keeps its flat tile surface.
+for (const card of document.querySelectorAll('.identity-card')) {
+  let frame;
+  card.addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
+    const { theme, still } = document.documentElement.dataset;
+    if (frame || pointerType !== 'mouse' || theme === 'metro' || still === 'true') return;
+    frame = requestAnimationFrame(() => {
+      const { left, top, width, height } = card.getBoundingClientRect();
+      card.style.setProperty('--tilt-x', (0.5 - (clientY - top) / height) * 2 + 'deg');
+      card.style.setProperty('--tilt-y', ((clientX - left) / width - 0.5) * 2 + 'deg');
+      frame = null;
+    });
+  }, { passive: true });
 }

@@ -105,10 +105,7 @@ jobs:
 
       - name: Prepare website
         if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'
-        run: |
-          mkdir -p /tmp/lk-site
-          cp index.html style.css script.js i18n.js .nojekyll /tmp/lk-site/
-          cp -r .well-known archive branding /tmp/lk-site/
+        run: python scripts/prepare_site.py /tmp/lk-site
 
       - name: Upload website artifact
         if: github.event_name != 'schedule' || steps.commit.outputs.changed == 'true'

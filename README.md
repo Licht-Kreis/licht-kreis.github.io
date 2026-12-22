@@ -40,3 +40,27 @@ python3 -u scripts/update_feeds.py
 - Read/unread tracking, bookmarks (`Saved`), **Mark all read**, personal activity stats, and **Export / Import state JSON** backup for `localStorage`.
 - Lightbox viewer with filmstrip, touch swipe, keyboard navigation, fullscreen mode, and SRI-verified lazy-loaded `hls.js` support for `.m3u8` streams.
 - **Archive health** dialog showing per-provider RSS status and enrichment counts.
+
+## Appearance and live tiles
+
+Use the palette button on either page. The default is Fluent with Slide. Metro uses a Start layout with animated geometric panels. Classic keeps the monochrome seal and thin waves. Every theme supports both the sliding and 3D turnstile transitions. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop the backgrounds and tiles together. Reduced motion in the operating system takes precedence.
+
+The shared settings use `lk-theme`, `lk-effect` and `lk-paused` in the current browser. Both pages listen for changes in other tabs. The animation code in `ui/appearance.js` runs only for visible tiles and pauses while a reader dialog is open. Multi-attachment cards load additional images or posters on demand. Opening the post still shows all its attachments.
+
+## Packaging and tests
+
+The Pages workflow calls `python scripts/prepare_site.py /tmp/lk-site` with an empty destination. The script copies the public files, including `.well-known`, `.nojekyll`, `branding`, `archive` and `ui`. It writes a short `ui/latest.json` in the output directory. The source checkout uses `archive/feeds.json` when served directly.
+
+Run the offline checks from the project root with Python 3.12 or later.
+
+```bash
+python -B -m unittest discover -s tests -v
+```
+
+For browser checks, install Playwright and Chromium in a development environment. These are test tools only. The script stages a disposable copy of the site and substitutes local artwork for remote media.
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+python -B tests/browser_smoke.py
+```
