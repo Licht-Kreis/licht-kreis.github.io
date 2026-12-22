@@ -15,7 +15,7 @@
       'meta.home.title': 'Licht Kreis — Beyond the Veil',
       'meta.home.desc': 'Licht Kreis — a quiet network beyond the veil of the Hollow Night.',
       'meta.archive.title': 'Intelligence Archive — Licht Kreis',
-      'meta.archive.desc': 'Intelligence Archive — RSS transmission reader for Licht Kreis tracking Ananta, Miresi, MyriaSands, Neverness to Everness, Rewinding Cadence, and Silver Palace.',
+      'meta.archive.desc': 'Intelligence Division Archive — RSS transmission reader for Licht Kreis tracking multiple gacha games.',
       'lang.aria': 'Language',
 
       // Landing page navigation
@@ -201,7 +201,7 @@
       'meta.home.title': 'Licht Kreis — Más allá del velo',
       'meta.home.desc': 'Licht Kreis — una red discreta más allá del velo de la Noche Hueca.',
       'meta.archive.title': 'Archivo de Inteligencia — Licht Kreis',
-      'meta.archive.desc': 'Archivo de Inteligencia — lector RSS de transmisiones para Licht Kreis que sigue a Ananta, Miresi, MyriaSands, Neverness to Everness, Rewinding Cadence y Silver Palace.',
+      'meta.archive.desc': 'Archivo de la División de Inteligencia — lector RSS de transmisiones para Licht Kreis que sigue múltiples juegos gacha.',
       'lang.aria': 'Idioma',
 
       'nav.aria': 'Navegación principal',
@@ -374,7 +374,7 @@
       'meta.home.title': 'Licht Kreis — Jenseits des Schleiers',
       'meta.home.desc': 'Licht Kreis — ein ruhiges Netzwerk jenseits des Schleiers der Hohlen Nacht.',
       'meta.archive.title': 'Nachrichtenarchiv — Licht Kreis',
-      'meta.archive.desc': 'Nachrichtenarchiv — RSS-Übertragungsreader für Licht Kreis mit Ananta, Miresi, MyriaSands, Neverness to Everness, Rewinding Cadence und Silver Palace.',
+      'meta.archive.desc': 'Archiv der Aufklärungsabteilung — RSS-Übertragungsreader für Licht Kreis für mehrere Gacha-Spiele.',
       'lang.aria': 'Sprache',
 
       'nav.aria': 'Hauptnavigation',
@@ -547,7 +547,7 @@
       'meta.home.title': 'Licht Kreis — ヴェールの向こうへ',
       'meta.home.desc': 'Licht Kreis — 虚ろな夜のヴェールの向こうにある静かなネットワーク。',
       'meta.archive.title': 'インテリジェンスアーカイブ — Licht Kreis',
-      'meta.archive.desc': 'インテリジェンスアーカイブ — Ananta、Miresi、MyriaSands、Neverness to Everness、Rewinding Cadence、Silver Palace を追跡する Licht Kreis の RSS リーダー。',
+      'meta.archive.desc': '情報部門アーカイブ — 複数のガチャゲームを追跡する Licht Kreis の RSS リーダー。',
       'lang.aria': '言語',
 
       'nav.aria': 'メインナビゲーション',
