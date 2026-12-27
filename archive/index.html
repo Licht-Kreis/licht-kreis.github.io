@@ -23,8 +23,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <link rel="stylesheet" href="../style.css?v=tiles1">
-  <link rel="stylesheet" href="reader.css?v=403">
+  <link rel="stylesheet" href="reader.css?v=planner1">
   <link rel="stylesheet" href="../ui/appearance.css?v=1">
+  <link rel="stylesheet" href="planner.css?v=1">
 </head>
 <body class="archive-page" data-title-key="meta.archive.title" data-desc-key="meta.archive.desc">
   <div class="ambient" aria-hidden="true">
@@ -149,49 +150,28 @@
   </dialog>
 
 
-  <dialog id="calendar-dialog" aria-labelledby="calendar-title">
-    <div class="activity-heading">
-      <h2 id="calendar-title" data-i18n="cal.title">Upcoming events</h2>
-      <button id="calendar-close" type="button">Close ×</button>
-    </div>
-    <div class="feature-toolbar">
-      <div class="cal-nav">
-        <button id="cal-prev" type="button" aria-label="Previous month">←</button>
-        <strong id="cal-month-label"></strong>
-        <button id="cal-next" type="button" aria-label="Next month">→</button>
-        <button id="cal-today" type="button" data-i18n="cal.today">Today</button>
+  <dialog id="planner" aria-labelledby="plan-heading">
+    <div class="plan-head">
+      <div class="plan-tabs">
+        <button type="button" id="plan-events"></button>
+        <button type="button" id="plan-codes"></button>
       </div>
-      <select id="cal-channel" aria-label="Channels"></select>
+      <button type="button" id="plan-close"></button>
     </div>
-    <div id="cal-grid" class="cal-grid" role="grid" aria-label="Event calendar"></div>
-    <div class="cal-list-head">
-      <h3 id="cal-list-title" data-i18n="cal.upcoming">Upcoming &amp; ongoing</h3>
-      <button id="cal-clear-day" type="button" data-i18n="cal.clearDay" hidden>Show all upcoming</button>
+    <div id="plan-inside">
+      <div class="plan-toolbar">
+        <h2 id="plan-heading"></h2>
+        <select id="plan-game"></select>
+      </div>
+      <div id="plan-feedback" role="status"></div>
+      <div id="plan-body"></div>
     </div>
-    <div id="cal-list" class="feature-list"></div>
-    <p class="meta feature-hint" data-i18n="cal.hint">Auto-detected from feed posts plus curated entries in archive/events.json.</p>
-  </dialog>
-
-  <dialog id="codes-dialog" aria-labelledby="codes-title">
-    <div class="activity-heading">
-      <h2 id="codes-title" data-i18n="codes.title">Redeem codes</h2>
-      <button id="codes-close" type="button">Close ×</button>
-    </div>
-    <div class="feature-toolbar">
-      <select id="codes-channel" aria-label="Channels"></select>
-      <label class="codes-toggle">
-        <input id="codes-show-expired" type="checkbox">
-        <span data-i18n="codes.showExpired">Show expired</span>
-      </label>
-      <span id="codes-summary" class="meta"></span>
-    </div>
-    <div id="codes-list" class="feature-list"></div>
-    <p class="meta feature-hint" data-i18n="codes.hint">Auto-detected from feed posts plus curated entries in archive/codes.json.</p>
   </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="../i18n.js?v=4" defer></script>
-  <script src="reader.js?v=403" defer></script>
+  <script src="../i18n.js?v=5" defer></script>
+  <script src="reader.js?v=planner1" defer></script>
+  <script src="planner.js?v=1" defer></script>
 </body>
 </html>

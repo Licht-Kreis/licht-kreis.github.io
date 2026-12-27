@@ -1,0 +1,148 @@
+/* Calendar and code library share the reader's theme, dialog and motion settings. */
+#planner {
+  --plan-panel: #ffffff08;
+  --plan-tint: color-mix(in srgb, var(--gold) 12%, transparent);
+  --plan-end: #a9baff;
+  width: min(1030px, 96vw);
+  max-width: none;
+  max-height: 93dvh;
+  padding: 0;
+  background: #13151af5;
+  overflow: hidden;
+  font: 15px/1.45 var(--sans);
+}
+#planner[open] { display: flex; flex-direction: column }
+#planner :is(button, a, select, input) { font: inherit; border-radius: var(--control); min-width: 0 }
+#planner :is(button, a) { display: inline-flex; gap: 7px; align-items: center; justify-content: center }
+#planner button { padding: 8px 12px; min-height: 38px; backdrop-filter: none }
+#planner button[aria-pressed=true] { background: var(--gold); color: #11141a; border-color: transparent }
+#planner :is(a, button):hover { background: var(--plan-tint); color: var(--gold) }
+#planner .ui-icon { width: 17px; height: 17px; flex: none }
+#planner select { background: #171a22; padding: 9px 30px 9px 12px; max-width: 100% }
+#planner :focus-visible { outline-offset: 1px }
+#planner h2, #planner h3, #planner h4, #planner p { margin: 0; letter-spacing: normal; line-height: 1.3 }
+#planner h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 600; letter-spacing: -.035em }
+.plan-head, .plan-toolbar, .plan-nav, .plan-tools, .plan-search, .plan-tabs,
+.plan-group, .plan-game, .plan-actions, .plan-meta, .plan-provider, .plan-filters,
+.plan-legend, #plan-feedback { display: flex; align-items: center; gap: 8px }
+.plan-head, .plan-toolbar, .plan-search { justify-content: space-between }
+.plan-head { padding: 12px clamp(12px, 2.5vw, 28px); background: #ffffff03; border-bottom: 1px solid var(--line) }
+#planner .plan-tabs button { border-color: transparent; background: none; color: var(--muted) }
+#planner .plan-tabs button[aria-pressed=true] {
+  color: var(--gold); background: var(--plan-tint); box-shadow: inset 0 -2px var(--gold);
+}
+#planner #plan-close, #planner .plan-nav button, #planner .plan-event :is(a, button) {
+  width: 38px; height: 38px; flex: none; padding: 0; border: 1px solid transparent; background: transparent;
+}
+#planner :is(#plan-close, .plan-nav button, .plan-event a, .plan-event button):hover { background: var(--plan-tint) }
+#plan-inside { padding: clamp(14px, 2.5vw, 28px); overflow: auto; overscroll-behavior: contain }
+.plan-toolbar { margin-bottom: 22px; flex-wrap: wrap }
+#plan-feedback:not(:empty) { padding-block: 10px; color: var(--gold); flex-wrap: wrap }
+.plan-layout { display: grid; grid-template-columns: minmax(316px, .82fr) minmax(0, 1.18fr); align-items: start; gap: 24px }
+.plan-side, .plan-code, .plan-event, .plan-empty {
+  border: 1px solid var(--line); background: var(--plan-panel); padding: 17px;
+  border-radius: var(--radius); min-width: 0;
+}
+.plan-side { background: linear-gradient(155deg, var(--plan-tint), transparent 64%), var(--plan-panel) }
+@media (min-width: 801px) and (min-height: 650px) { .plan-side { position: sticky; top: 0 } }
+.plan-nav strong { margin-right: auto; font-size: 19px; font-weight: 600; text-transform: capitalize }
+.plan-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 3px; margin-block: 14px }
+.plan-grid > span { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 7px }
+#planner .plan-grid button {
+  border: 1px solid transparent; background: none; position: relative; font-variant-numeric: tabular-nums;
+  min-height: 41px; padding: 2px 0 8px; font-weight: 500;
+}
+#planner .plan-grid button:hover { background: var(--plan-tint) }
+#planner .plan-grid button[aria-current=date] { border-color: var(--gold); color: var(--gold) }
+#planner .plan-grid button[aria-pressed=true] { background: var(--gold); color: #10141c }
+#planner .plan-grid button.outside { opacity: .56 }
+.plan-dots { position: absolute; display: flex; gap: 4px; bottom: 5px }
+.plan-dots i, .plan-legend i { display: inline-block; width: 5px; height: 5px; border-radius: 50% }
+.start-dot { background: var(--gold) }
+.end-dot { background: var(--plan-end) }
+[aria-pressed=true] .plan-dots i { background: currentColor }
+.plan-legend { justify-content: center; font-size: 13px; color: var(--muted); margin-block: 16px }
+.plan-legend span + i { margin-left: 12px }
+.plan-legend i { width: 8px; height: 8px }
+.plan-tools { border-top: 1px solid var(--line); padding-top: 16px; flex-wrap: wrap }
+#planner .plan-tools button { flex: auto; font-size: 14px }
+.plan-note, .plan-meta, .plan-when, .plan-game { color: var(--muted); font-size: 13px; overflow-wrap: anywhere }
+.plan-note { margin-top: 16px }
+.plan-side .plan-note { text-align: center; margin-top: 12px }
+.plan-list { display: grid; gap: 9px; min-width: 0 }
+#planner .plan-group { font-size: 17px; font-weight: 600; padding: 4px 0 5px }
+#planner .plan-event + .plan-group { padding-top: 16px }
+.plan-group span, .plan-filters span {
+  font: 12px var(--mono); padding: 2px 6px; border-radius: var(--control); background: #80808030;
+}
+.plan-group::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--gold) }
+.plan-group.live::before { background: #7ce3c4 }
+.plan-group.past::before { background: var(--muted) }
+.plan-event { display: flex; align-items: center; gap: 13px; padding: 14px }
+.plan-code, .plan-event { transition: background .2s, border-color .2s; overflow-wrap: anywhere }
+.plan-code:hover, .plan-event:hover { border-color: #ffffff40; background: #ffffff0e }
+.plan-badge {
+  text-align: center; display: grid; align-content: center; background: var(--plan-tint);
+  min-width: 53px; min-height: 62px; padding: 4px; border-radius: var(--control); color: var(--gold);
+}
+.plan-badge span { font: 12px var(--mono); text-transform: uppercase }
+.plan-badge strong { font-size: 24px; font-weight: 500; line-height: 1.2 }
+.plan-info { min-width: 0; flex: 1 }
+#planner .plan-game :is(img,svg) { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; margin: 0 }
+#planner .plan-info h4 { font-size: 16px; font-weight: 600; margin: 4px 0 }
+.plan-event .plan-actions { gap: 0; color: var(--muted) }
+.plan-search, .plan-filters, .plan-code .plan-actions, .plan-provider, .plan-meta { flex-wrap: wrap }
+.plan-search { margin-bottom: 18px; gap: 12px }
+#planner .plan-search input { width: min(100%, 265px); flex: 1 1 205px; padding: 10px 12px }
+#planner .plan-filters button { font-size: 14px }
+.plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr)); gap: 12px }
+.plan-code { display: flex; flex-direction: column; gap: 10px }
+.plan-code code { font: 500 23px/1.2 var(--mono); user-select: all; letter-spacing: .025em }
+.plan-code .plan-game { flex-wrap: wrap }
+.plan-status { margin-left: auto; color: #7ce3c4; font-weight: 600 }
+.unknown .plan-status, .plan-warning { color: var(--gold) }
+.expired .plan-status { color: #ffa8a8 }
+.plan-reward { font-size: 14px }
+.plan-meta { justify-content: space-between; margin-top: auto }
+#planner .plan-meta a, #planner .plan-provider a { color: var(--gold); gap: 4px }
+#planner :is(.plan-meta,.plan-provider) .ui-icon { width: 14px; height: 14px }
+.plan-code .plan-actions { border-top: 1px solid var(--line); padding-top: 12px }
+#planner .plan-code .plan-actions > * { border: 1px solid var(--line); padding: 7px 11px; min-height: 38px; font-size: 14px }
+#planner .plan-code .plan-actions button:first-child { color: var(--gold); background: var(--plan-tint) }
+.plan-provider { margin-top: 6px }
+.plan-empty { padding: 30px 18px; text-align: center; color: var(--muted) }
+[data-theme=metro] #planner { --plan-panel: #093346; --radius: 0; background: #051a25 }
+[data-theme=metro] #planner h2 { font-weight: 300 }
+[data-theme=classic] #planner { --radius: 2px }
+@media(max-width: 800px) {
+  .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  .plan-side { padding: 12px }
+  .plan-event .plan-actions { flex-direction: column }
+  .plan-toolbar { margin-bottom: 14px }
+  #planner .plan-grid button { min-height: 37px }
+  .plan-grid { margin-block: 8px }
+  .plan-legend { margin-block: 12px }
+  .plan-tools { padding-top: 10px }
+  .plan-side .plan-note { margin-top: 8px }
+}
+@media(max-width: 530px) {
+  #planner { max-height: 96dvh; width: 97vw; font-size: 14px }
+  #planner .plan-tabs button { padding: 8px 6px; font-size: 13px; gap: 4px }
+  #planner .plan-tabs { gap: 4px }
+  #planner .plan-head { gap: 2px; padding: 8px }
+  #planner select { width: 100% }
+  #planner .plan-grid > span { font-size: 11px }
+  #planner .plan-grid { gap: 1px }
+  .plan-event { padding: 11px 7px; gap: 8px }
+  .plan-badge { min-width: 42px; min-height: 52px }
+  #planner .plan-filters button { padding: 6px 9px; flex: 1 1 40% }
+  .plan-code { padding: 13px }
+  #planner .plan-code .plan-actions > * { flex: auto }
+  #planner .plan-actions { gap: 5px }
+  .plan-when { font-size: 12px }
+}
+@media(max-width: 370px) {
+  #planner .plan-tabs .ui-icon, .plan-badge { display: none }
+  #planner .plan-side { padding: 8px }
+  #planner .plan-grid button { min-height: 34px }
+}
