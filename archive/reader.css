@@ -847,7 +847,34 @@ body:has(dialog[open]) {
 
 /* Health, share & activity dialogs */
 #health-dialog {
-  width: min(560px, 94vw);
+  width: min(660px, 94vw);
+}
+
+#health-content > div.poll-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow-wrap: break-word;
+}
+#health-content > div.poll-row strong { text-align: right }
+#health-content h3 { margin: 22px 0 12px; font-size: 18px }
+#health-content .health-provider {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border-radius: var(--control);
+  background: #ffffff0b;
+  border-left: 3px solid var(--gold);
+  overflow-wrap: anywhere;
+}
+#health-content .health-provider span, #health-content section p {
+  color: var(--muted);
+  margin: 3px 0;
+  font: 14px/1.5 var(--sans);
+}
+@media (max-width: 520px) {
+  #health-content > div.poll-row { grid-template-columns: 1fr; gap: 3px }
+  #health-content > div.poll-row strong { text-align: left }
 }
 
 #health-dialog .poll-row {

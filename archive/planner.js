@@ -5,7 +5,54 @@
   const body = $('plan-body');
   const feedback = $('plan-feedback');
   const picker = $('plan-game');
-  const t = (key, args) => tr('plan.' + key, args);
+  // Older cached site dictionaries may predate the planner.
+  const fallback = {
+    approx: 'Approx. time',
+    games: "All games",
+    agenda: "Event calendar",
+    codes: "Redeem codes",
+    today: "Today",
+    prev: "Previous month",
+    next: "Next month",
+    reset: "Full agenda",
+    soon: "Upcoming",
+    live: "Ongoing",
+    past: "Ended",
+    starts: "Starts",
+    ends: "Ends",
+    empty: "No events announced for this selection.",
+    when: "Local time · {zone}",
+    save: "Add to calendar (.ics)",
+    source: "View announcement",
+    updated: "Feed updated {date}",
+    load: "Loading…",
+    error: "Couldn’t load the latest data.",
+    retry: "Retry",
+    active: "Active",
+    unknown: "Unverified",
+    used: "Redeemed",
+    expired: "Expired",
+    find: "Search codes or rewards",
+    copy: "Copy",
+    done: "Copied",
+    manual: "Select and copy the code manually.",
+    mark: "Mark redeemed",
+    undo: "Undo",
+    stored: "Saved only for this session.",
+    none: "No codes match these filters.",
+    redeem: "Redeem",
+    checked: "Checked {date}",
+    expires: "Expires {date}",
+    cached: "Refresh failed. Last known results shown.",
+    coverage: "Official posts · Unconfirmed codes appear under Unverified.",
+    status: "Code status",
+    total: "{n} events",
+  };
+  function t(key, args = {}) {
+    const id = 'plan.' + key;
+    const value = tr(id, args);
+    return value !== id ? value : fallback[key].replace(/\{(\w+)\}/g, (_, name) => args[name] ?? '');
+  }
   const used = loadSet('lk-redeemed');
   const games = Object.keys(CHANNEL_NAMES).filter(k => k !== 'All')
     .sort((a, b) => chName(a).localeCompare(chName(b)));

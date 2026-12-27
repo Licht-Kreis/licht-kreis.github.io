@@ -1037,7 +1037,7 @@ function updateStatus() {
     tr('status.showing', { count: shown }),
   ];
   if (snapshot.updated) parts.push(tr('status.updated', { date: new Date(snapshot.updated).toLocaleString(currentLocale()) }));
-  if (snapshot.errors?.length) parts.push(snapshot.errors.join('; '));
+  if (snapshot.errors?.length) parts.push(tr('hlth.delayed', { n: snapshot.errors.length }));
   $('status').textContent = parts.join(' · ');
 }
 
@@ -1305,25 +1305,66 @@ async function importState(file) {
 
 /* ---------- Health dialog ---------- */
 
+function healthDate(value) {
+  const time = new Date(value);
+  return value && Number.isFinite(+time)
+    ? time.toLocaleString(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+    : tr('hlth.unknown');
+}
+
+function providerSummary(container) {
+  const issues = new Map();
+  const until = new Map();
+  for (const [url, seconds] of Object.entries(snapshot.provider_cooldowns || {})) {
+    if (safeHttpsUrl(url)) until.set(new URL(url).hostname, seconds * 1000);
+  }
+  for (const h of Object.values(snapshot.rss_health || {})) {
+    for (const [host, stat] of Object.entries(h.providers || {})) {
+      if (stat.status === 'ok' || stat.last_attempt < h.last_attempt) continue;
+      if (!issues.has(host)) issues.set(host, new Set());
+      if (stat.status === 'cooldown') {
+        const time = Date.parse(stat.error?.replace('cooldown until ', ''));
+        if (!until.has(host) && Number.isFinite(time)) until.set(host, time);
+      } else if (stat.error) {
+        issues.get(host).add(stat.error.startsWith('HTTP 429') ? tr('hlth.limited') : stat.error);
+      }
+    }
+  }
+  if (!issues.size) {
+    for (const msg of new Set(snapshot.errors || [])) container.append(el('p', msg, 'meta'));
+    return;
+  }
+  container.append(el('h3', tr('hlth.providers')));
+  for (const [host, messages] of issues) {
+    const row = el('div', '', 'health-provider');
+    row.append(el('strong', host));
+    const time = until.get(host);
+    if (time) messages.add(time > Date.now() ? tr('hlth.pause', { date: healthDate(time) }) : tr('hlth.waiting'));
+    row.append(el('span', [...messages].join(' · ') || tr('hlth.unknown')));
+    container.append(row);
+  }
+}
+
 function renderHealth() {
   const container = $('health-content');
   const allMedia = posts.flatMap((p) => p._media);
   container.replaceChildren();
   for (const [k, v] of Object.entries({
-    [tr('hlth.lastUpdate')]: snapshot.updated || tr('hlth.unknown'),
-    [tr('hlth.lastRss')]: snapshot.last_rss_success || tr('hlth.unknown'),
-    [tr('hlth.lastEnrich')]: snapshot.last_enrichment || tr('hlth.unknown'),
+    [tr('hlth.lastUpdate')]: healthDate(snapshot.updated),
+    [tr('hlth.lastRss')]: healthDate(snapshot.last_rss_success),
+    [tr('hlth.lastEnrich')]: healthDate(snapshot.last_enrichment),
     [tr('hlth.loaded')]: posts.length,
     [tr('hlth.total')]: snapshot.total_posts || posts.length,
     [tr('hlth.enriched')]: posts.filter((p) => Object.keys(p.metrics || {}).length).length,
     [tr('hlth.videos')]: allMedia.filter((m) => m.type === 'video').length,
     [tr('hlth.pendingThumbs')]: allMedia.filter((m) => m.type === 'video-thumbnail').length,
-    [tr('hlth.errors')]: snapshot.errors?.join('; ') || tr('hlth.none'),
+    [tr('hlth.errors')]: snapshot.errors?.length || tr('hlth.none'),
   })) {
     const row = el('div', '', 'poll-row');
     row.append(el('span', k), el('strong', String(v)));
     container.append(row);
   }
+  providerSummary(container);
   for (const [id, h] of Object.entries(snapshot.rss_health || {}).sort((a, b) =>
     (CHANNEL_NAMES[a[0]] || a[0]).localeCompare(CHANNEL_NAMES[b[0]] || b[0])
   )) {
@@ -1332,22 +1373,13 @@ function renderHealth() {
     details.append(
       el('strong', CHANNEL_NAMES[id] || id),
       el('p', tr(h.status === 'ok' ? 'hlth.available' : 'hlth.unavailable')),
-      el('p', tr('hlth.lastSuccess', { date: h.last_success || tr('hlth.unknown') })),
+      el('p', tr('hlth.lastSuccess', { date: healthDate(h.last_success) })),
       el('p', tr('hlth.lastProvider', { provider: h.provider || tr('hlth.unknown') }))
     );
-    if (h.providers) {
-      for (const [host, stat] of Object.entries(h.providers)) {
-        const line = stat.status === 'ok'
-          ? `${host}: ok`
-          : `${host}: ${stat.status}${stat.error ? ` (${stat.error})` : ''}`;
-        details.append(el('p', line, 'meta'));
-      }
-    }
-    if (h.error) details.append(el('p', h.error));
     section.append(details);
     container.append(section);
   }
-  openDialog($('health-dialog'));
+  if (!$('health-dialog').open) openDialog($('health-dialog'));
 }
 
 /* ---------- Scroll restoration ---------- */
@@ -1639,6 +1671,7 @@ function refreshStaticLabels() {
   updateCounts();
   updateHistoryButton();
   updateStatus();
+  if ($('health-dialog').open) renderHealth();
   if (posts.length) {
     const limit = shown;
     reset({ skipAnimation: true });
