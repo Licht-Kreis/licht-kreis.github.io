@@ -1,8 +1,8 @@
-/* Shared by both documents. Apply the stored theme before loading styles. */
+/* Shared by every page. Apply the stored theme before loading styles. */
 (() => {
   'use strict';
   const root = document.documentElement;
-  const themes = ['fluent', 'metro', 'classic'];
+  const themes = ['metro', 'fluent', 'classic'];
   const effects = ['slide', 'turnstile'];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const read = (key, choices) => {
@@ -24,7 +24,7 @@
   const records = new WeakMap();
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
-      if (isIntersecting && target.isConnected && records.has(target)) {
+      if (observing && isIntersecting && target.isConnected && records.has(target)) {
         visible.add(target);
       } else {
         visible.delete(target);
@@ -33,6 +33,18 @@
     }
     schedule();
   }, { threshold: 0.15 }) : null;
+  let observing = !still();
+  function syncMotion() {
+    if (!observer || observing === !still()) return;
+    observing = !still();
+    observer.disconnect();
+    visible.clear();
+    if (observing) {
+      for (const tile of document.querySelectorAll('.tile-viewport')) {
+        if (records.has(tile)) observer.observe(tile);
+      }
+    }
+  }
   let timer;
   let active = null;
   let previous;
@@ -49,7 +61,7 @@
   function register(tile) {
     if (!observer || !tile.animate || tile.children.length < 2 || records.has(tile)) return;
     records.set(tile, { index: 0, direction: -1 });
-    observer.observe(tile);
+    if (!still()) observer.observe(tile);
   }
   function release(container) {
     for (const tile of container.querySelectorAll('.tile-viewport')) {
@@ -168,8 +180,8 @@
     menu.id = 'appearance';
     menu.innerHTML = `
       <fieldset><legend data-i18n="ui.theme">Theme</legend>
-        <label><input type="radio" name="theme" value="fluent"><span><i class="sample fluent"></i>Fluent</span></label>
         <label><input type="radio" name="theme" value="metro"><span><i class="sample metro"></i>Metro</span></label>
+        <label><input type="radio" name="theme" value="fluent"><span><i class="sample fluent"></i>Fluent</span></label>
         <label><input type="radio" name="theme" value="classic"><span><i class="sample classic"></i><span data-i18n="ui.classic">Classic</span></span></label>
       </fieldset>
       <fieldset><legend data-i18n="ui.effect">Tile animation</legend>
@@ -219,6 +231,7 @@
         button.append(tr(paused ? 'play' : 'pause'));
       }
       stop();
+      syncMotion();
       schedule(1100);
     }
     function save(key, value) {

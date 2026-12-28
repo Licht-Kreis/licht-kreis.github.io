@@ -3,12 +3,15 @@ document.getElementById('year').textContent = new Date().getFullYear();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const links = [...document.querySelectorAll('.nav-link[href^="#"]')];
 const sections = [document.querySelector('.start'), ...links.slice(1).map(a => document.querySelector(a.hash))];
+let currentSection = -1;
 function highlightSection() {
   const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
   let index = 0;
   sections.forEach((section, i) => {
     if (atEnd || section.getBoundingClientRect().top <= innerHeight * 0.4) index = i;
   });
+  if (currentSection === index) return;
+  currentSection = index;
   links.forEach((link, i) => {
     link.classList.toggle('active', i === index);
     if (i === index) link.setAttribute('aria-current', 'location');

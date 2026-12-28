@@ -41,8 +41,7 @@ a {
   align-items: center;
   padding: 20px 5%;
   border-bottom: 1px solid var(--line);
-  background: rgba(8, 9, 11, 0.65);
-  backdrop-filter: blur(18px);
+  background: rgba(8, 9, 11, 0.80);
   font-family: var(--mono);
   font-size: 14px;
   letter-spacing: 0.1em;
@@ -123,15 +122,6 @@ select,
   border-radius: 7px;
   padding: 10px 14px;
   transition: background 0.25s, border-color 0.25s, color 0.25s, transform 0.25s;
-}
-
-@supports (backdrop-filter: blur(4px)) {
-  .archive-page button:not(.attachment),
-  .archive-page .choice-group,
-  .archive-page input,
-  .archive-page .action-link {
-    backdrop-filter: blur(4px);
-  }
 }
 
 button {
@@ -300,32 +290,19 @@ button[hidden] {
   margin: 0;
   border: 1px solid #ffffff26;
   border-radius: 10px;
-  background: rgba(15, 17, 21, 0.38);
-  box-shadow: inset 0 1px #ffffff0c, 0 5px 20px #0003;
+  background: rgba(15, 17, 21, 0.73);
+  box-shadow: inset 0 1px #ffffff0c, 0 3px 10px #0002;
   overflow: hidden;
   cursor: pointer;
   animation: appear 0.3s ease;
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s, box-shadow 0.3s;
 }
 
-@supports (backdrop-filter: blur(3px)) {
-  .card {
-    backdrop-filter: blur(3px);
-  }
-}
-
-@supports not (backdrop-filter: blur(3px)) {
-  .card,
-  .archive-page dialog {
-    background: #17191ee8;
-  }
-}
-
 .card:hover,
 .card:focus-within {
   transform: translateY(-4px);
   border-color: var(--gold);
-  box-shadow: 0 12px 32px #0006;
+  box-shadow: 0 7px 18px #0005;
 }
 
 .card:active {
@@ -355,12 +332,13 @@ button[hidden] {
   border-bottom-color: #535b62;
 }
 
-.card.is-read .media img {
-  filter: saturate(0.65) brightness(0.86);
-}
-
-.card.is-read:hover .media img {
-  filter: none;
+/* Dim the preview without filtering each full-resolution media layer. */
+.card.is-read:not(:hover) .media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #0d15252e;
 }
 
 .media {
@@ -516,14 +494,8 @@ button[hidden] {
   color: inherit;
   border: 1px solid #62583f;
   border-radius: 12px;
-  background: rgba(18, 20, 25, 0.72);
+  background: rgba(18, 20, 25, 0.98);
   box-shadow: 0 24px 100px #000a;
-}
-
-@supports (backdrop-filter: blur(6px)) {
-  .archive-page dialog {
-    backdrop-filter: blur(6px);
-  }
 }
 
 .archive-page dialog[open] {
@@ -1085,7 +1057,6 @@ body:has(dialog[open]) {
   border: 1px solid rgba(182, 154, 91, 0.45);
   border-radius: 10px;
   background: rgba(12, 14, 19, 0.94);
-  backdrop-filter: blur(12px);
   color: var(--white, #f1f1ee);
   font: 12px/1.45 var(--sans, "Manrope", sans-serif);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);

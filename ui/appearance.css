@@ -77,7 +77,7 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
 #appearance .pause-motion { width: 100%; justify-content: center; border-color: var(--line) }
 #appearance p { margin: 0; font-size: 13px; color: var(--muted) }
 .sample { display: block; width: 100%; height: 44px; border-radius: 3px }
-.sample.fluent { background: radial-gradient(circle at 67% 46%, #efd29a 0 12%, transparent 14% 22%, #ebd28d 23% 24%,transparent 26%), url("ribbon.svg") center/cover,#121720 }
+.sample.fluent { background: radial-gradient(circle at 67% 46%, #efd29a 0 12%, transparent 14% 22%, #ebd28d 23% 24%,transparent 26%), url("ribbon.svg?v=perf1") center/cover,#121720 }
 .sample.metro { background: linear-gradient(90deg,transparent 47%,#04171f 47% 53%,transparent 53%),linear-gradient(#0499b1 45%,#04171f 45% 55%,#036990 55%) }
 .sample.classic { background: radial-gradient(circle,#ddd 0 15%,transparent 16% 29%,#756645 30% 31%,transparent 32%),#0b0b0d }
 .archive-header { position: relative; z-index: 5 }
@@ -93,34 +93,53 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
   .archive-header { padding-block: 12px }
 }
 
-/* Fluent — the original wave motif, in overlapping layers. */
-.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; contain: strict; pointer-events: none; background: radial-gradient(ellipse at 70% 34%, #222a41, #10131e 38%, #080a10 75%) }
-.ambient__glow {
-  position: absolute;
-  width: 62vw;
-  height: 60vw;
-  left: 43%;
-  top: -8%;
-  background: radial-gradient(ellipse, #829ae622, transparent 66%);
-  animation: glow 14s ease-in-out infinite alternate;
-}
-.xmb-wave { position: absolute; width: 120%; height: 100%; left: -10%; fill: none; stroke: #c6d1ff3b; stroke-width: 1; opacity: .6 }
-.wave-one { top: -9%; animation: waveFloat 14s ease-in-out infinite alternate }
-.wave-two { top: 6%; opacity: .4; stroke: #dfb86d80; animation: waveFloat 18s ease-in-out infinite alternate-reverse }
-.ribbons { position: absolute; inset: 0 -9% auto; height: clamp(570px,83svh,980px); background: url("ribbon.svg") center/100% 100%; animation: waveFloat 12s ease-in-out infinite alternate }
-.ribbons::after {
-  content: "";
-  position: absolute;
+/* Static light and detail share the fixed background. Only one cropped
+   layer moves in Fluent or Classic, with no animated filters or masks. */
+.ambient {
+  position: fixed;
   inset: 0;
-  background: radial-gradient(circle at 26% 74%,#fff9 .6px,transparent 1.2px) 0 0/173px 173px,
-    radial-gradient(circle at 65% 22%,#eacd8c 1px,transparent 1.8px) 0 0/277px 194px,
-    radial-gradient(circle at 8% 36%,#fff8 .5px,transparent 1px) 0 0/99px 124px;
-  opacity: .72;
-  mask-image: linear-gradient(90deg,#0002 15%,#0000 40%,#000 74%);
+  z-index: -1;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
 }
-.grain { position: absolute; inset: 0; opacity: .04; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 180px }
-@keyframes waveFloat { from { transform: translate3d(-3%,1%,0) } to { transform: translate3d(4%,-3%,0) scale(1.08) } }
-@keyframes glow { from { transform: translate3d(-4%,0,0) scale(.9) } to { transform: translate3d(5%,4%,0) scale(1.12) } }
+.xmb-wave {
+  position: absolute;
+  width: 120%;
+  height: 60%;
+  left: -10%;
+  fill: none;
+  stroke: #c6d1ff3b;
+  stroke-width: 1;
+  opacity: .6;
+}
+.wave-one { top: 11% }
+.wave-two { top: 26%; opacity: .4; stroke: #dfb86d80 }
+.ribbons {
+  --full-height: clamp(570px,83svh,980px);
+  position: absolute;
+  inset: calc(var(--full-height) * 80 / 680) -8% auto;
+  height: calc(var(--full-height) * 500 / 680);
+  background: url("ribbon.svg?v=perf1") center/100% 100% no-repeat;
+  animation: waveFloat 12s ease-in-out infinite alternate;
+}
+@keyframes waveFloat {
+  from { transform: translate(-3%, 2%) }
+  to { transform: translate(4%, -5%) }
+}
+[data-theme="fluent"] .ambient {
+  background:
+    radial-gradient(circle at 65% 22%,#eacd8c77 .7px,transparent 1.5px) 0 0/277px 194px,
+    radial-gradient(circle at 26% 74%,#ffffff55 .6px,transparent 1.2px) 0 0/173px 173px,
+    radial-gradient(ellipse at 70% 34%, #303b5a, #171c2c 32%, #080a10 75%);
+}
+[data-theme="fluent"] .archive-page .ambient {
+  background: radial-gradient(ellipse at 70% 34%, #272f49, #151925 32%, #080a10 75%);
+}
+[data-theme="fluent"] .xmb-wave { opacity: .28 }
+[data-theme="fluent"] .wave-two { opacity: .19 }
+[data-theme="classic"] .wave-one { animation: waveFloat 14s ease-in-out infinite alternate }
+body:has(dialog[open]) .ambient * { animation-play-state: paused }
 :root[data-theme="fluent"] .hero h1 em {
   color: transparent;
   background: linear-gradient(120deg, #fff0ce, #efce8e 60%, #deb778);
@@ -129,7 +148,7 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
 
 /* Classic retains the monochrome palette, mono navigation and white seal. */
 :root[data-theme="classic"] { --gold: #c6a869; --sans: "Manrope", sans-serif; --control: 2px }
-[data-theme="classic"] .ambient { background: radial-gradient(ellipse at 70% 40%, #17191e, #0b0c0f 45%, #08090b) }
+[data-theme="classic"] .ambient { background: radial-gradient(ellipse at 70% 40%, #20242e, #0b0c0f 49%, #08090b) }
 [data-theme="classic"] :is(.ribbons,.dial,.wordmark-logo) { display: none }
 [data-theme="classic"] .wordmark__sigil { display: grid; place-items: center; width: 31px; height: 31px; border: 1px solid var(--gold); color: var(--gold); font: 12px var(--mono); transform: rotate(45deg) }
 .wordmark__sigil > span { transform: rotate(-45deg) }
@@ -146,13 +165,13 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
 .mark-caption--bottom { bottom: 3% }
 [data-theme="classic"] .eyebrow-index { display: inline-block; color: var(--muted) }
 
-[data-theme="fluent"] :is(.ribbons,.xmb-wave) { mask-image: linear-gradient(90deg,#000a, #0002 22%, #0004 45%, #000 65%) }
-[data-theme="fluent"] .archive-page .ambient { opacity: .78 }
 [data-theme="fluent"] .archive-page :is(button, input, select, .action-link, .attachment, .choice-group) { border-radius: var(--control) }
 [data-theme="fluent"] .archive-page :is(.card,dialog,.rich-panel,.activity-tile) { border-radius: var(--radius) }
-[data-theme="fluent"] .archive-page .card { background: #171b2896; backdrop-filter: blur(12px) }
-[data-theme="fluent"] .archive-page .card:hover { background: #222633bb }
-[data-theme="fluent"] .archive-page dialog:not(#lightbox) { background: #171a23eb; backdrop-filter: blur(24px); border-color: #ffffff38 }
+[data-theme="fluent"] .archive-page .card {
+  background: linear-gradient(145deg,#212838c9,#151924cb);
+}
+[data-theme="fluent"] .archive-page .card:hover { background-color: #222633a6 }
+[data-theme="fluent"] .archive-page dialog:not(#lightbox) { background: #171a23fa; border-color: #ffffff38 }
 [data-theme="fluent"] .archive-page button[aria-pressed="true"] { background: #f4cd8326; border-color: #f4cd8380; color: #ffdc98 }
 [data-theme="fluent"] .archive-page :is(.choice-group, .toolbar > button, #channels button:not([aria-pressed="true"]),.dashboard-actions button) { background-color: #1b202c94 }
 [data-theme="fluent"] .archive-page .choice-group button { backdrop-filter: none }
@@ -172,13 +191,16 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
   --mono: var(--sans);
 }
 [data-theme="metro"] .ambient { background: linear-gradient(120deg,#041019 15%,#063149 72%,#01808e 135%) }
-[data-theme="metro"] :is(.xmb-wave,.ambient__glow,.grain,.ribbons,.hero__mark) { display: none }
+[data-theme="metro"] :is(.xmb-wave,.ribbons,.hero__mark) { display: none }
+/* Rasterize the folded panels together and translate the entire sheet. */
+.panorama { display:none }
+[data-theme="metro"] .panorama { display:block; position:absolute; inset:0; animation:panorama 16s ease-in-out infinite alternate }
 [data-theme="metro"] .planes { position: absolute; inset: -12%; transform: skew(-24deg); background: linear-gradient(90deg, transparent 55%, #36dbff0e 55% 78%, transparent 78%) }
 .planes i { position: absolute; inset: 0; display: none; transform-origin: center }
-[data-theme="metro"] .planes i { display: block; animation: panorama 16s ease-in-out infinite alternate; background: linear-gradient(90deg, #016da73d, #0db9ee2e); clip-path: polygon(23% 100%,70% 0,84% 0,66% 100%) }
-[data-theme="metro"] .planes i:nth-child(2) { animation-duration: 22s; animation-direction: alternate-reverse; clip-path: polygon(5% 0,35% 0,100% 86%,100% 100%,85% 100%); background: linear-gradient(90deg, #0063d41f, #00b2bf55) }
-[data-theme="metro"] .planes i:nth-child(3) { animation-duration: 12s; clip-path: polygon(0 68%,90% 32%,52% 100%,0 100%); background: linear-gradient(0deg, #010a1b92, #04142622) }
-@keyframes panorama { from { transform: translate3d(-8%,0,0) scale(1.02) } to { transform: translate3d(9%,0,0) scale(1.2) } }
+[data-theme="metro"] .planes i { display: block; background: linear-gradient(90deg, #016da73d, #0db9ee2e); clip-path: polygon(23% 100%,70% 0,84% 0,66% 100%) }
+[data-theme="metro"] .planes i:nth-child(2) { clip-path: polygon(5% 0,35% 0,100% 86%,100% 100%,85% 100%); background: linear-gradient(90deg, #0063d41f, #00b2bf55) }
+[data-theme="metro"] .planes i:nth-child(3) { clip-path: polygon(0 68%,90% 32%,52% 100%,0 100%); background: linear-gradient(0deg, #010a1b92, #04142622) }
+@keyframes panorama { from { transform: translateX(-7%) } to { transform: translateX(7%) } }
 [data-theme="metro"] :is(.topbar,.archive-header) { background: none; border: 0; backdrop-filter: none }
 [data-theme="metro"] .wordmark { font-weight: 500; letter-spacing: .12em }
 [data-theme="metro"] .nav-link { font-weight: 300; font-size: clamp(16px,1.6vw,24px); text-transform: lowercase; color: #b0c9d6 }
@@ -277,7 +299,7 @@ html[data-still="true"] .reveal { opacity: 1; transform: none }
 [data-theme="metro"] .tile-title, [data-theme="metro"] .tile-bar h2 { line-height: 1.17 }
 [data-theme="metro"] .transmissions .alternate .tile-title { font-size: clamp(17px, 1.8vw, 25px) }
 @media (max-width: 760px) {
-  [data-theme="fluent"] :is(.ribbons, .xmb-wave) { mask-image: linear-gradient(0deg,black 5%, #0004 60%) }
+  [data-theme="fluent"] .ribbons { opacity: .62 }
   .transmissions .alternate small:first-child { margin-bottom: 5px; font-size: 12px }
   .tile-bar h2 { flex-shrink: 0 }
   [data-theme="metro"] .tile-bar h2 { font-size: clamp(20px, 6vw, 28px) }

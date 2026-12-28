@@ -43,9 +43,9 @@ python3 -u scripts/update_feeds.py
 
 ## Appearance and live tiles
 
-Use the palette button on either page. The default is Fluent with Slide. Metro uses a Start layout with animated geometric panels. Classic keeps the monochrome seal and thin waves. Every theme supports both the sliding and 3D turnstile transitions. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop the backgrounds and tiles together. Reduced motion in the operating system takes precedence.
+Use the palette button on any page. The default is Metro with Slide. Saved selections take precedence. Metro uses a Start layout with animated geometric panels. Classic keeps the monochrome seal and thin waves. Every theme supports both the sliding and 3D turnstile transitions. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop the backgrounds and tiles together. Reduced motion in the operating system takes precedence.
 
-The shared settings use `lk-theme`, `lk-effect` and `lk-paused` in the current browser. Both pages listen for changes in other tabs. The animation code in `ui/appearance.js` runs only for visible tiles and pauses while a reader dialog is open. Multi-attachment cards load additional images or posters on demand. Opening the post still shows all its attachments.
+The shared settings use `lk-theme`, `lk-effect` and `lk-paused` in the current browser. All pages listen for changes in other tabs. The animation code in `ui/appearance.js` runs only for visible tiles and pauses while a reader dialog is open. Multi-attachment cards load additional images or posters on demand. Opening the post still shows all its attachments.
 
 ## Packaging and tests
 
@@ -64,3 +64,22 @@ python -m pip install playwright
 python -m playwright install chromium
 python -B tests/browser_smoke.py
 ```
+
+### Theme performance
+
+The shared background has one moving layer per theme. Fluent translates the ribbon, Classic moves one pair of waves, and Metro moves its folded panels together. The large gradients and secondary lines stay still. Translucent controls and cards use tinted surfaces without sampling and blurring the content underneath. Pausing motion stops CSS animation and disconnects the live tile observer until motion resumes.
+
+Run the theme regression checks with Playwright and Chromium installed.
+
+```bash
+python -B tests/theme_browser.py
+```
+
+Measure the gallery in the current checkout or compare it with a second copy. The benchmark only serves the folders you name on loopback while it runs. It substitutes the same local image for remote media and blocks external requests.
+
+```bash
+python -B tests/theme_benchmark.py --software --runs 3
+python -B tests/theme_benchmark.py --software --runs 3 ../previous-version .
+```
+
+Use identical feed snapshots for a comparison. The script reports medians from three trials at 1440 × 900 with motion paused and enabled. Each trial samples a stationary second, then schedules 60 scroll steps with requestAnimationFrame. It reports total scroll time, the 95th percentile frame interval, aggregate browser process CPU seconds, the number of backdrop blurs on laid-out elements and the number of background animations. Some CPU time can overlap work on other cores. Omit `--software` to allow Chromium's default rendering path. Browser, hardware, refresh rate and background activity all affect the results.

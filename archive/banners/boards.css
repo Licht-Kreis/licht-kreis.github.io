@@ -16,7 +16,7 @@
 .group-title.now::before { background:#7de5bb; border-radius:50%; box-shadow:0 0 12px #63ebb690 }
 .group-title span { font:13px var(--mono); color:var(--muted); padding:3px 7px; background:#ffffff12; border-radius:var(--control) }
 .board-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(14px,1.5vw,24px) }
-.board { display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:var(--radius); background:#191b24ce; border:1px solid #ffffff22; backdrop-filter:blur(16px); box-shadow:0 10px 24px #0002; transition:transform .25s,border-color .25s; animation:board-in .35s both }
+.board { display:flex; flex-direction:column; min-width:0; overflow:hidden; border-radius:var(--radius); background:linear-gradient(145deg,#202433e3,#151821de); border:1px solid #ffffff22; box-shadow:0 4px 12px #0002; transition:transform .25s,border-color .25s; animation:board-in .35s both }
 @keyframes board-in { from {opacity:0;transform:translateY(8px)} }
 .board:nth-child(2) { animation-delay:.04s }
 .board:nth-child(3) { animation-delay:.08s }

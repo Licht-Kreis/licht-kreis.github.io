@@ -254,8 +254,7 @@ h1 em, h2 em { font-style: normal; color: var(--gold) }
   flex-direction: column;
   border-radius: var(--radius);
   padding: clamp(16px, 2vw, 30px);
-  background: linear-gradient(145deg, #111524b8, #0d101bec);
-  backdrop-filter: blur(12px);
+  background: linear-gradient(145deg, #111524df, #0d101bf2);
   border: 1px solid #ffffff3b;
   transition: background .3s, border-color .3s;
 }
