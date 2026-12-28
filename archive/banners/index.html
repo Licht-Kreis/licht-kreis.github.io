@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="../../ui/appearance.js?v=1"></script>
+  <meta name="theme-color" content="#090a0c">
+  <meta name="description" content="Current and upcoming limited character banners, dates and featured characters.">
+  <link rel="canonical" href="https://licht-kreis.github.io/archive/banners/">
+  <meta property="og:title" content="Character banners — Licht Kreis">
+  <meta property="og:description" content="Character schedules, featured lineups and countdowns from the Licht Kreis archive.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://licht-kreis.github.io/archive/banners/">
+  <meta property="og:image" content="https://licht-kreis.github.io/branding/og-preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Character banners — Licht Kreis">
+  <meta name="twitter:description" content="Character schedules, featured lineups and countdowns from the Licht Kreis archive.">
+  <meta name="twitter:image" content="https://licht-kreis.github.io/branding/og-preview.jpg">
+  <title>Character banners — Licht Kreis</title>
+  <link rel="icon" href="../../branding/licht-kreis-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="../../style.css?v=boards1">
+  <link rel="stylesheet" href="../reader.css?v=boards1">
+  <link rel="stylesheet" href="../../ui/appearance.css?v=1">
+  <link rel="stylesheet" href="boards.css?v=1">
+</head>
+<body class="archive-page boards" data-title-key="bn.title">
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__glow"></div>
+    <svg class="xmb-wave wave-one" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <path d="M-100 610 C180 520 300 250 610 330 S1050 740 1320 520 S1580 260 1750 350" />
+      <path d="M-100 680 C190 580 340 330 620 400 S1040 800 1330 590 S1570 350 1750 430" />
+    </svg>
+    <svg class="xmb-wave wave-two" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <path d="M-100 260 C180 390 350 610 630 520 S1050 140 1310 330 S1580 630 1750 520" />
+      <path d="M-100 330 C180 460 350 680 630 590 S1050 210 1310 400 S1580 700 1750 590" />
+    </svg>
+    <div class="ribbons"></div>
+    <div class="planes"><i></i><i></i><i></i></div>
+    <div class="grain"></div>
+  </div>
+
+  <header class="archive-header">
+    <a href="../"><img src="../../branding/licht-kreis-mark.svg" alt=""> <span data-i18n="nav.archive">Intelligence Archive</span></a>
+    <div class="archive-header-right"><span data-i18n="arch.division">INTELLIGENCE DIVISION</span><div class="preferences">
+      <button class="appearance-trigger" type="button" aria-expanded="false" aria-controls="appearance" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c3 0 1-3 1-4.5S14 14 16 14h1a4 4 0 0 0 4-4c0-4-5-7-9-7Z"/><path d="M7 13h.2M9 8.5h.2M14 7h.2M17 10h.2" stroke-width="2.7"/></svg>
+        <span data-i18n="ui.appearance">Appearance</span>
+      </button>
+      <select class="lang-switch" aria-label="Language" hidden></select>
+    </div></div>
+  </header>
+
+  <main>
+    <div class="board-intro">
+      <div><a class="back" href="../" data-i18n="nav.archive">Intelligence Archive</a>
+        <h1 data-i18n="bn.title">Character banners</h1>
+      </div>
+      <div class="board-controls">
+        <select id="game" aria-label="All games" data-i18n-attr="aria-label:plan.games"></select>
+        <select id="zone" aria-label="Display time zone" data-i18n-attr="aria-label:bn.zone"></select>
+      </div>
+    </div>
+    <div id="views" role="group" data-i18n-attr="aria-label:bn.title">
+      <button data-mode="schedule"></button><button data-mode="history"></button><button data-mode="watch"></button>
+    </div>
+    <div id="results" aria-busy="true"><p data-i18n="plan.load">Loading…</p></div>
+    <div id="notice" role="status"></div>
+    <footer class="board-foot">
+      <a href="../#calendar" data-i18n="arch.calendar">Event calendar</a>
+      <a href="../#codes" data-i18n="arch.codes">Redeem codes</a>
+      <span><span data-i18n="bn.credits">Schedules and portraits</span> · <a href="https://gachafans.com/" rel="noreferrer" target="_blank">GachaFans ↗</a></span>
+    </footer>
+  </main>
+  <dialog id="art-view" aria-labelledby="art-name">
+    <div><strong id="art-name"></strong><button id="dismiss" data-i18n="dlg.close">Close</button></div>
+    <img alt="">
+  </dialog>
+  <script src="../../i18n.js?v=boards1" defer></script>
+  <script src="boards.js?v=1" defer></script>
+</body>
+</html>

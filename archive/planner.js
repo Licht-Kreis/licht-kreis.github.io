@@ -424,6 +424,14 @@
     refresh();
   }
 
+  function openLinkedPanel() {
+    const target = location.hash.slice(1);
+    if (target !== 'calendar' && target !== 'codes') return;
+    open(target === 'calendar' ? 'events' : 'codes');
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  window.addEventListener('hashchange', openLinkedPanel);
+  openLinkedPanel();
   $('calendar').onclick = () => open('events');
   $('codes').onclick = () => open('codes');
   $('plan-close').onclick = () => closeDialog(dialog);

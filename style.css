@@ -376,3 +376,13 @@ h1 em, h2 em { font-style: normal; color: var(--gold) }
     transition: transform .3s ease-out, border-color .25s;
   }
 }
+
+/* Direct routes stay available even with motion paused. */
+.archive-links { display:flex; gap: 4px 24px; flex-wrap:wrap; margin-top:12px }
+.archive-links a { font: 500 14px var(--sans); color:var(--muted); padding-block:9px; transition:color .2s }
+.archive-links a::after { content:""; display:inline-block; width:.52em; height:.52em; border-top:1.5px solid; border-right:1.5px solid; background:linear-gradient(-45deg,transparent 43%, currentColor 45% 55%,transparent 57%); color:var(--gold); margin:0 0 .15em .42em }
+.archive-links a:hover { color:var(--white) }
+@media(max-width:540px) {
+  .archive-links { gap:0 14px }
+  .archive-links a { padding-block:12px }
+}

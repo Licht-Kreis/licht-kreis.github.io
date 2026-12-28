@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - "archive/feeds.json"
       - "archive/history/**"
+      - "archive/planner.json"
+      - "archive/banners/schedule.json"
   workflow_dispatch:
   schedule:
     - cron: "17,47 * * * *"
@@ -80,12 +82,18 @@ jobs:
               print(f"WARNING: {len(missing_ids)} post(s) missing normalized tweet IDs:", missing_ids[:5])
           PY
 
+      - name: Validate translations and refresh calendar, codes and banners
+        run: |
+          python -B -m unittest discover -s tests -p test_planner.py -k test_translations_are_shipped
+          python -u scripts/update_planner.py
+          python -u scripts/update_banners.py
+
       - name: Commit updated archive
         id: commit
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add archive/feeds.json
+          git add archive/feeds.json archive/planner.json archive/banners/schedule.json
           if [ -d archive/history ]; then
             git add archive/history
           fi

@@ -1,7 +1,40 @@
 /* Licht Kreis — Intelligence Archive Reader v4.0 */
 
 const $ = (id) => document.getElementById(id);
-const tr = (key, vars) => (window.LK_I18N ? window.LK_I18N.t(key, vars) : key);
+const archiveFallback = {
+  "hlth.lastUpdate": "Last archive update",
+  "hlth.lastRss": "Last RSS success",
+  "hlth.lastEnrich": "Last enrichment attempt",
+  "hlth.loaded": "Loaded transmissions",
+  "hlth.total": "Total archived transmissions",
+  "hlth.enriched": "Enriched",
+  "hlth.videos": "Video URLs",
+  "hlth.pendingThumbs": "Pending video previews",
+  "hlth.delayed": "{n} feeds delayed · See archive health",
+  "hlth.pause": "Paused until {date}",
+  "hlth.waiting": "Cooldown ended · Awaiting next refresh",
+  "hlth.providers": "RSS providers",
+  "hlth.limited": "Rate limited (429)",
+  "hlth.blocked": "Access denied (403)",
+  "hlth.overview": "{ok} of {total} feeds updated",
+  "hlth.working": "Retrieved via {hosts}",
+  "hlth.feeds": "Feed status",
+  "hlth.metrics": "Archive details",
+  "hlth.problems": "Feeds unavailable",
+  "bn.short": "Banners",
+  "hlth.errors": "RSS errors",
+  "hlth.none": "None",
+  "hlth.unknown": "Unknown",
+  "hlth.available": "Available",
+  "hlth.unavailable": "Unavailable — cached posts retained",
+  "hlth.lastSuccess": "Last success: {date}",
+  "hlth.lastProvider": "Last successful provider: {provider}"
+};
+function tr(key, vars = {}) {
+  const value = window.LK_I18N?.t(key, vars);
+  if (value && value !== key) return value;
+  return (archiveFallback[key] || key).replace(/\{(\w+)\}/g, (_, name) => vars[name] ?? '');
+}
 const chName = (key) => (key === 'All' ? tr('arch.allChannel') : (CHANNEL_NAMES[key] || key));
 const currentLocale = () => (window.LK_I18N ? window.LK_I18N.getLang() : undefined);
 
@@ -460,7 +493,7 @@ function syncUrlState() {
   if ($('view').value !== 'masonry') params.set('view', $('view').value);
   const qs = params.toString();
   const next = qs ? `${location.pathname}?${qs}` : location.pathname;
-  history.replaceState(null, '', next);
+  history.replaceState(null, '', next + location.hash);
 }
 
 /* ---------- Media & dialogs ---------- */
@@ -1030,6 +1063,7 @@ function updateHistoryButton() {
 }
 
 function updateStatus() {
+  $('banners').href = channel === 'All' ? 'banners/' : 'banners/?game=' + encodeURIComponent(channel);
   const total = channel === 'All' ? posts.length : posts.filter((p) => p.channel === channel).length;
   const parts = [
     chName(channel),
@@ -1326,7 +1360,8 @@ function providerSummary(container) {
         const time = Date.parse(stat.error?.replace('cooldown until ', ''));
         if (!until.has(host) && Number.isFinite(time)) until.set(host, time);
       } else if (stat.error) {
-        issues.get(host).add(stat.error.startsWith('HTTP 429') ? tr('hlth.limited') : stat.error);
+        issues.get(host).add(stat.error.startsWith('HTTP 429') ? tr('hlth.limited') :
+          stat.error.startsWith('HTTP 403') ? tr('hlth.blocked') : stat.error);
       }
     }
   }
@@ -1349,6 +1384,19 @@ function renderHealth() {
   const container = $('health-content');
   const allMedia = posts.flatMap((p) => p._media);
   container.replaceChildren();
+  const feeds = Object.values(snapshot.rss_health || {});
+  const healthy = feeds.filter(h => h.status === 'ok');
+  const hosts = [...new Set(healthy.map(h => safeHttpsUrl(h.provider) && new URL(h.provider).hostname).filter(Boolean))];
+  if (feeds.length) {
+    const overview = el('div', '', 'health-overview');
+    overview.classList.toggle('healthy', feeds.length === healthy.length);
+    overview.append(el('strong', tr('hlth.overview', {ok: healthy.length, total: feeds.length})));
+    if (hosts.length) overview.append(el('span', tr('hlth.working', {hosts: hosts.join(', ')})));
+    container.append(overview);
+  }
+  providerSummary(container);
+  const metrics = el('details', '', 'health-metrics');
+  metrics.append(el('summary', tr('hlth.metrics')));
   for (const [k, v] of Object.entries({
     [tr('hlth.lastUpdate')]: healthDate(snapshot.updated),
     [tr('hlth.lastRss')]: healthDate(snapshot.last_rss_success),
@@ -1358,13 +1406,14 @@ function renderHealth() {
     [tr('hlth.enriched')]: posts.filter((p) => Object.keys(p.metrics || {}).length).length,
     [tr('hlth.videos')]: allMedia.filter((m) => m.type === 'video').length,
     [tr('hlth.pendingThumbs')]: allMedia.filter((m) => m.type === 'video-thumbnail').length,
-    [tr('hlth.errors')]: snapshot.errors?.length || tr('hlth.none'),
+    [tr('hlth.problems')]: feeds.length ? feeds.length - healthy.length : snapshot.errors?.length || 0,
   })) {
     const row = el('div', '', 'poll-row');
     row.append(el('span', k), el('strong', String(v)));
-    container.append(row);
+    if ([tr('hlth.lastRss'), tr('hlth.lastUpdate'), tr('hlth.total')].includes(k)) container.append(row);
+    else metrics.append(row);
   }
-  providerSummary(container);
+  container.append(metrics, el('h3', tr('hlth.feeds')));
   for (const [id, h] of Object.entries(snapshot.rss_health || {}).sort((a, b) =>
     (CHANNEL_NAMES[a[0]] || a[0]).localeCompare(CHANNEL_NAMES[b[0]] || b[0])
   )) {
@@ -1374,9 +1423,10 @@ function renderHealth() {
       el('strong', CHANNEL_NAMES[id] || id),
       el('p', tr(h.status === 'ok' ? 'hlth.available' : 'hlth.unavailable')),
       el('p', tr('hlth.lastSuccess', { date: healthDate(h.last_success) })),
-      el('p', tr('hlth.lastProvider', { provider: h.provider || tr('hlth.unknown') }))
+      el('p', tr('hlth.lastProvider', { provider: safeHttpsUrl(h.provider) ? new URL(h.provider).hostname : tr('hlth.unknown') }))
     );
-    section.append(details);
+    section.classList.toggle('ok', h.status === 'ok');
+    section.append(channelAvatar(id), details);
     container.append(section);
   }
   if (!$('health-dialog').open) openDialog($('health-dialog'));
@@ -1632,6 +1682,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function refreshStaticLabels() {
+  $('banners').querySelector('span').textContent = tr('bn.short');
   for (const [id, glyph, key] of [
     ['saved', 'saved', 'arch.saved'],
     ['mark-all-read', 'read', 'arch.markAllRead'],

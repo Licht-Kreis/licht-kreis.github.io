@@ -16,7 +16,15 @@ function highlightSection() {
   });
 }
 highlightSection();
-window.addEventListener('scroll', highlightSection, { passive: true });
+let highlighting = false;
+window.addEventListener('scroll', () => {
+  if (highlighting) return;
+  highlighting = true;
+  requestAnimationFrame(() => {
+    highlightSection();
+    highlighting = false;
+  });
+}, { passive: true });
 window.addEventListener('resize', highlightSection);
 document.addEventListener('lk:langchange', highlightSection);
 
