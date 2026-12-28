@@ -45,7 +45,8 @@
 }
 .plan-side { background: linear-gradient(155deg, var(--plan-tint), transparent 64%), var(--plan-panel) }
 @media (min-width: 801px) and (min-height: 650px) { .plan-side { position: sticky; top: 0 } }
-.plan-nav strong { margin-right: auto; font-size: 19px; font-weight: 600; text-transform: capitalize }
+.plan-nav strong { margin-right: auto; font-size: 19px; font-weight: 600 }
+.plan-nav strong::first-letter { text-transform:uppercase }
 .plan-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 3px; margin-block: 14px }
 .plan-grid > span { font-size: 12px; color: var(--muted); text-align: center; padding-bottom: 7px }
 #planner .plan-grid button {
@@ -145,4 +146,58 @@
   #planner .plan-tabs .ui-icon, .plan-badge { display: none }
   #planner .plan-side { padding: 8px }
   #planner .plan-grid button { min-height: 34px }
+}
+
+/* Agenda and reward tickets */
+#planner { width:min(1130px,96vw); --plan-panel:#ffffff05; background:radial-gradient(ellipse at 0 0,var(--plan-tint),transparent 41%),#14171ff7 }
+#planner .plan-layout { grid-template-columns:minmax(310px,.78fr) minmax(0,1.22fr); gap:clamp(14px,2vw,30px) }
+.plan-list { gap:12px }
+#planner .plan-side { background:linear-gradient(135deg,#ffffff09,transparent),#0a0e154d }
+#planner .plan-nav strong { font-size:21px }
+#planner .plan-grid button:not([aria-pressed=true]):not(.outside):has(.plan-dots i) { background:var(--plan-tint) }
+#planner .plan-grid button[aria-current=date][aria-pressed=false] { box-shadow:inset 0 0 0 1px var(--gold) }
+#planner .plan-event { align-items:flex-start; padding:16px; gap:16px; --marker:var(--gold) }
+#planner .plan-event.live { --marker:#80e7bd }
+#planner .plan-event.past { --marker:var(--muted) }
+#planner .plan-badge { color:var(--marker); background:color-mix(in srgb,var(--marker) 9%,transparent); border-top:2px solid var(--marker) }
+#planner .plan-info h4 { font-size:17px; line-height:1.35; margin:6px 0 }
+#planner .plan-event .plan-info a { width:auto; max-width:100%; height:auto; min-height:30px; padding:3px 0; margin-top:6px; color:var(--gold); font-size:14px; text-align:left }
+#planner .plan-info a:hover { text-decoration:underline; text-underline-offset:4px }
+#planner .plan-info a .ui-icon { width:15px; height:15px }
+#planner .plan-event button { background:#ffffff05; border:1px solid var(--line); color:var(--white) }
+#planner .plan-game :is(img,svg) { width:24px; height:24px }
+.plan-sources { margin:16px 0 4px; border-top:1px solid var(--line); padding-top:12px }
+.plan-sources summary { cursor:pointer; color:var(--muted); font-weight:600; padding:6px 0 }
+.plan-sources summary:hover { color:var(--gold) }
+.plan-provider { justify-content:space-between; padding:9px 0; border-bottom:1px solid var(--line) }
+.plan-provider .plan-warning { width:100% }
+.plan-code { position:relative; overflow:hidden; padding:20px; gap:14px; background:linear-gradient(120deg,var(--plan-panel),#ffffff04) }
+.plan-code.active { background:linear-gradient(130deg,#79efc00b,transparent 65%),var(--plan-panel) }
+#planner .plan-code code { display:block; color:var(--white); font-size:clamp(20px,2.4vw,27px); font-weight:500; border-bottom:1px dashed #ffffff30; padding:1px 0 14px; overflow-wrap:anywhere }
+.plan-status { display:inline-flex; align-items:center; gap:6px; font-size:13px }
+.plan-status::before { content:""; width:6px; height:6px; background:currentColor; border-radius:50% }
+.plan-reward { display:flex; flex-wrap:wrap; gap:5px 7px; padding:0; margin:0; list-style:none; font-size:14px; line-height:1.5 }
+.plan-reward li { background:#ffffff08; color:#e3e6ef; padding:3px 8px; border-radius:var(--control) }
+#planner .plan-code .plan-actions button:first-child:not(:only-child) { background:var(--gold); color:#101318; border-color:transparent }
+.plan-cards { gap:16px }
+#planner .plan-search input { background:#090e1677; min-height:44px; border:1px solid var(--line); padding-inline:14px }
+#planner .plan-filters button { min-height:44px }
+#planner .plan-filters button[aria-pressed=true] span { background:#11151e1c }
+#planner .plan-code .plan-actions > * { flex:auto }
+[data-theme=metro] #planner { background:#061b27 }
+[data-theme=metro] #planner :is(.plan-code,.plan-event) { background:#093045 }
+[data-theme=classic] #planner { background:#101116 }
+@media(max-width:800px) {
+  #planner .plan-layout { grid-template-columns:minmax(0,1fr) }
+  #planner .plan-event { gap:11px; padding:12px }
+  #planner .plan-info h4 { font-size:16px }
+  #planner .plan-code { padding:14px; gap:12px }
+  #planner .plan-filters { width:100% }
+  #planner .plan-filters button { flex:auto }
+}
+@media(max-width:530px) {
+  #planner .plan-event { gap:9px; padding:12px 10px }
+  #planner .plan-filters button { flex:1 1 43% }
+  #planner .plan-event .plan-actions:empty { display:none }
+  #planner .plan-search { gap:9px }
 }

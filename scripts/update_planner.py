@@ -195,6 +195,17 @@ def parse_provider(html):
     page.feed(html)
     mode, active_block, empty = "", False, False
     records = {}
+    expiry = {}
+    for attrs in re.findall(r"<article\b([^>]+)>", html):
+        token = re.search(r'data-code="([^"]+)"', attrs)
+        until = re.search(r'data-expires-at="([^"]+)"', attrs)
+        if token and until:
+            try:
+                when = datetime.fromisoformat(until[1].replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if when.tzinfo:
+                expiry[token[1].casefold()] = when.isoformat()
     for tag, header, body in page.sections:
         name = "".join(x for x in header if x).strip()
         if tag == "h2":
@@ -217,12 +228,17 @@ def parse_provider(html):
                 break
             if re.match(r"(?:No expired codes|Table of contents|Copy code)", part, re.I):
                 break
+            if re.match(r"^\d{1,2} [A-Za-z]{3} 20\d\d\b", part):
+                continue
             if not re.match(r"^(Added|Updated|Expires?)\b", part, re.I):
                 rewards.append(part)
         if status:
             records[name.casefold()] = dict(code=name, status=status, reward=" ".join(rewards)[:300])
     if not active_block or not (empty or any(x["status"] == "active" for x in records.values())):
         raise ValueError("Unrecognized or incomplete provider page")
+    for token, when in expiry.items():
+        if token in records:
+            records[token]["expires"] = when
     return list(records.values())
 
 
@@ -355,14 +371,19 @@ def build(snapshot, posts, notes, old, now, fetch=download):
         info.setdefault("url", url)
         rows = [c for c in old.get("events" if is_event else "codes", []) if c.get("provider") == key]
         previous = info.get("attempt")
-        if fetch and (not previous or now - datetime.fromisoformat(previous) >= timedelta(hours=6)):
+        failures = min(int(info.get("failures", 0)), 3)
+        hours = (6, 24, 48, 72)[failures] if kind == "prydwen" else 6
+        if fetch and (not previous or now - datetime.fromisoformat(previous) >= timedelta(hours=hours)):
             info["attempt"] = now.isoformat(timespec="seconds")
             try:
                 fresh = fetch_rows(game, kind, url, fetch, now)
             except PROVIDER_ERRORS as error:
                 info["failed"] = True
+                if kind == "prydwen":
+                    info["failures"] = failures + 1
                 print(f"::warning::{key} unavailable ({error}). Keeping last results.")
             else:
+                info.pop("failures", None)
                 info.update(checked=info["attempt"], failed=False, url=url)
                 if is_event:
                     rows = [dict(r, game=game, provider=key, url=url + "#" + r["fragment"]) for r in fresh]
@@ -383,7 +404,13 @@ def build(snapshot, posts, notes, old, now, fetch=download):
                     events.append(row)
             else:
                 identity = game, row["code"].casefold()
-                if row["status"] != "unknown" or codes.get(identity, {}).get("status", "unknown") == "unknown":
+                # A stale secondary listing cannot override a current primary result.
+                primary = codes.get(identity, {})
+                if (kind == "prydwen" and primary.get("provider", "").endswith("-rss")
+                        and primary.get("status") != "unknown"
+                        and (info.get("failed") or primary.get("checked", "") >= row.get("checked", ""))):
+                    continue
+                if row["status"] != "unknown" or primary.get("status", "unknown") == "unknown":
                     codes[identity] = row
     for row in notes["codes"]:
         if row["game"] not in FEEDS or not TOKEN.fullmatch(row["code"]):

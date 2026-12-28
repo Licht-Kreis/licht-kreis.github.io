@@ -7,6 +7,9 @@
   const picker = $('plan-game');
   // Older cached site dictionaries may predate the planner.
   const fallback = {
+    sources: "Sources and updates",
+    post: "View in archive",
+    rewards: "Rewards",
     approx: 'Approx. time',
     games: "All games",
     agenda: "Event calendar",
@@ -88,6 +91,26 @@
     return glyph(a, 'external', title);
   }
 
+  function postLink(row) {
+    const local = /^\d+$/.test(row.archiveId) || posts.some(p => String(p.tweet_id) === row.url.split('/status/')[1]);
+    const id = row.archiveId || row.url.split('/status/')[1];
+    if (!local || !/^\d+$/.test(id)) return link(row.url, provider(row.url));
+    const a = glyph(el('a'), 'open', t('post'));
+    a.href = '?post=' + id;
+    a.className = 'plan-local';
+    a.addEventListener('click', e => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      e.preventDefault();
+      openArchivePost(id, a, () => {
+        const fallback = link(row.url, t('source'));
+        fallback.prepend(el('span', t('source')));
+        a.replaceWith(fallback);
+        fallback.focus();
+      });
+    });
+    return a;
+  }
+
   function provider(url) {
     if (url.startsWith('https://www.prydwen.gg/')) return 'Prydwen';
     if (url.startsWith('https://gachafans.com/')) return 'GachaFans';
@@ -96,6 +119,8 @@
   }
 
   function sources(parent, events) {
+    const list = el('details', '', 'plan-sources');
+    list.append(el('summary', t('sources')));
     for (const info of Object.values(data.providers)) {
       if (!matches(info) || (info.kind === 'events') !== events) continue;
       const item = el('div', '', 'plan-provider');
@@ -105,8 +130,9 @@
       item.append(a);
       if (info.checked) item.append(el('span', t('checked', { date: label(info.checked) })));
       if (info.failed) item.append(el('span', t('cached'), 'plan-warning'));
-      parent.append(item);
+      list.append(item);
     }
+    if (list.childElementCount > 1) parent.append(list);
   }
 
   function gameLabel(game) {
@@ -195,7 +221,7 @@
       lines.push('DTEND;VALUE=DATE:' + dayKey(event.end).replaceAll('-', ''));
     } else if (event.end > event.start) lines.push('DTEND:' + utc(event.end));
     lines.push('SUMMARY:' + escape(chName(row.game) + ' · ' + row.title),
-      'DESCRIPTION:' + escape(event.when), 'URL:' + escape(row.url), 'END:VEVENT', 'END:VCALENDAR');
+      'DESCRIPTION:' + escape(event.when), 'URL:' + escape(row.archiveId ? new URL('?post=' + row.archiveId, location.href).href : row.url), 'END:VEVENT', 'END:VCALENDAR');
     const encoder = new TextEncoder();
     const content = lines.map(line => {
       let size = 0, out = '';
@@ -296,7 +322,7 @@
       heading.append(el('span', String(group.length)));
       agenda.append(heading);
       for (const r of group) {
-        const card = el('div', '', 'plan-event');
+        const card = el('div', '', 'plan-event ' + state);
         const date = state === 'soon' ? r.start : r.end;
         const badge = el('div', '', 'plan-badge');
         badge.append(el('span', format(date, { month: 'short' })), el('strong', pad(date.getDate())));
@@ -304,7 +330,9 @@
         info.append(gameLabel(r.game), el('h4', r.title), el('div', r.when, 'plan-when'));
         const actions = el('div', '', 'plan-actions');
         if (state !== 'past') actions.append(action('calendar', t('save'), () => exportEvent(r.raw)));
-        actions.append(link(r.url, provider(r.url)));
+        const view = postLink(r);
+        view.prepend(el('span', view.title));
+        info.append(view);
         card.append(badge, info, actions);
         agenda.append(card);
       }
@@ -349,13 +377,20 @@
     line.append(el('span', t(state), 'plan-status'));
     const code = el('code', row.code);
     const meta = el('div', '', 'plan-meta');
-    const source = link(row.url, t('source'));
-    source.prepend(el('span', provider(row.url)));
+    const source = postLink(row);
+    source.prepend(el('span', source.title));
     meta.append(source);
     if (row.expires) meta.append(el('span', t('expires', { date: label(row.expires) })));
     else if (row.checked) meta.append(el('span', t('checked', { date: label(row.checked) })));
     card.append(line, code);
-    if (row.reward) card.append(el('div', row.reward, 'plan-reward'));
+    if (row.reward) {
+      const rewards = el('ul', '', 'plan-reward');
+      rewards.setAttribute('aria-label', t('rewards'));
+      for (const part of row.reward.split(/\s+·\s+|(?<=\d)\s+(?=[A-Z][^×]*×)/)) {
+        rewards.append(el('li', part));
+      }
+      card.append(rewards);
+    }
     card.append(meta);
     const controls = el('div', '', 'plan-actions');
     if (state !== 'expired') {

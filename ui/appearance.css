@@ -282,3 +282,35 @@ html[data-still="true"] .reveal { opacity: 1; transform: none }
   .tile-bar h2 { flex-shrink: 0 }
   [data-theme="metro"] .tile-bar h2 { font-size: clamp(20px, 6vw, 28px) }
 }
+
+/* Route motion is independent of the live tile effect. */
+html { --route-in: lk-fade-in; --route-out: lk-fade-out; --side: 1; --pivot: 0% }
+html[data-direction=back] { --side: -1; --pivot: 100% }
+html[data-theme=fluent] { --route-in: lk-slide-in; --route-out: lk-slide-out }
+html[data-theme=metro] { --route-in: lk-turn-in; --route-out: lk-turn-out }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-still=false]::view-transition-old(root) {
+    animation: var(--route-out) .25s cubic-bezier(.4,0,.8,.4) both;
+    transform-origin: var(--pivot) center;
+    mix-blend-mode:normal;
+  }
+  html[data-still=false]::view-transition-new(root) {
+    animation: var(--route-in) .38s cubic-bezier(.14,.74,.18,1) .045s both;
+    transform-origin: var(--pivot) center;
+    mix-blend-mode:normal;
+  }
+  html[data-theme=metro]::view-transition-new(root) { animation-delay:.14s }
+  html[data-still=false][data-enter=true] main {
+    animation: var(--route-in) .36s ease-out;
+    transform-origin:var(--pivot) min(45vh,420px);
+  }
+}
+@keyframes lk-slide-in { from { opacity:0; transform:translateX(calc(var(--side)*min(14vw,160px))) } }
+@keyframes lk-slide-out { to { opacity:0; transform:translateX(calc(var(--side)*max(-9vw,-100px))) } }
+@keyframes lk-turn-in { from { opacity:0; transform:perspective(1600px) rotateY(calc(var(--side)*68deg)) } }
+@keyframes lk-turn-out { to { opacity:0; transform:perspective(1600px) rotateY(calc(var(--side)*-64deg)) } }
+@keyframes lk-fade-in { from { opacity:0 } }
+@keyframes lk-fade-out { to { opacity:0 } }
+html[data-still=true]::view-transition-group(*),
+html[data-still=true]::view-transition-old(*),
+html[data-still=true]::view-transition-new(*) { animation:none }

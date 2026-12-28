@@ -2,6 +2,15 @@
   const $ = id => document.getElementById(id);
   // Keep a readable page if a CDN still serves the previous language bundle.
   const fallback = {
+    'bn.heading': "Banner schedule",
+    'bn.characters': "Characters",
+    'bn.equipment': "Equipment",
+    'bn.post': "View in archive",
+    'bn.missing': "This post is unavailable. Try refreshing the archive.",
+    'bn.rank': "Rank",
+    'bn.element': "Element",
+    'bn.gear': "Equipment",
+    'bn.character': "Character",
     'bn.title': "Character banners",
     'bn.schedule': "Schedule",
     'bn.history': "History",
@@ -61,6 +70,7 @@
   const zone = $('zone'), game = $('game'), results = $('results');
   const saved = new Set();
   let mode = ['history','watch'].includes(params.get('view')) ? params.get('view') : 'schedule';
+  let kind = params.get('type') === 'equipment' ? 'equipment' : 'character';
   let data, timer, boundary, clocks = [];
   let initialZone = 'local';
   try {
@@ -69,13 +79,17 @@
   } catch { /* Session only */ }
 
   function setup() {
-    document.title = t('title') + ' — Licht Kreis';
+    document.title = t('heading') + ' — Licht Kreis';
     document.querySelectorAll('[data-i18n^="bn."]').forEach(node => {
       node.textContent = tr(node.dataset.i18n);
     });
     zone.setAttribute('aria-label', t('zone'));
     game.setAttribute('aria-label', tr('plan.games'));
-    $('views').setAttribute('aria-label', t('title'));
+    $('views').setAttribute('aria-label', t('heading'));
+    $('kinds').querySelectorAll('button').forEach(b => {
+      b.querySelector('span').textContent = t(b.dataset.kind === 'equipment' ? 'equipment' : 'characters');
+      b.onclick = () => { kind = b.dataset.kind; navigate(); };
+    });
     const selected = game.value || params.get('game');
     const chosen = zone.value || initialZone;
     game.replaceChildren(new Option(tr('plan.games'), 'All'), ...Object.entries(games).map(([k,n]) => new Option(n,k)));
@@ -90,6 +104,8 @@
 
   function navigate() {
     const url = new URL(location.href);
+    if (kind === 'equipment') url.searchParams.set('type', kind);
+    else url.searchParams.delete('type');
     if (game.value === 'All') url.searchParams.delete('game');
     else url.searchParams.set('game', game.value);
     if (mode === 'schedule') url.searchParams.delete('view');
@@ -196,7 +212,13 @@
     const card = el('article', '', 'board ' + state);
     card.dataset.hero = row.id;
     const top = el('div', '', 'game-line');
-    top.append(el('span', games[row.game] || row.game), el('small', 'v' + row.version + ' · ' + t('phase', {n:row.phase})));
+    const logo = el('img');
+    logo.alt = '';
+    logo.width = logo.height = 29;
+    logo.onerror = () => { logo.onerror = null; logo.src = '../../branding/licht-kreis-mark.svg'; };
+    logo.src = '../icons/' + row.game + (row.game === 'MyriaSands' ? '.png' : '.jpg');
+    top.append(logo, el('span', games[row.game] || row.game));
+    if (row.version && row.phase) top.append(el('small', 'v' + row.version + ' · ' + t('phase', {n:row.phase})));
     const body = el('div', '', 'info');
     const head = el('div', '', 'name-line');
     head.append(el('h3', row.name), el('span', t(row.rerun ? 'rerun' : 'fresh'), 'debut'), bookmark(row));
@@ -212,14 +234,27 @@
     body.append(head, title, dates, range);
     if (row.certainty !== 'confirmed') body.append(el('small', t(row.certainty), 'uncertain'));
     const tags = el('div', '', 'traits');
-    for (const name of [row.game === 'NTE' ? 'S-Class' : '5 ★', row.element, row.gear]) {
-      if (name) tags.append(el('span', name));
+    const traits = {rank: row.game === 'NTE' ? 'S-Class' : '5 ★', element: row.element,
+      gear: kind === 'equipment' ? (row.game === 'NTE' ? 'Arc' : 'Motive') : row.gear,
+      character: row.character};
+    for (const [key, name] of Object.entries(traits)) {
+      if (!name) continue;
+      const chip = el('span', name, key);
+      chip.title = t(key);
+      chip.setAttribute('aria-label', chip.title + ' · ' + name);
+      tags.append(chip);
     }
     body.append(tags);
     if (row.lineup) body.append(el('div', t('rate') + ' · ' + row.lineup, 'lineup'));
     const links = el('div', '', 'board-links');
-    if (row.post) links.append(source(row.post, tr('plan.source')));
-    if (row.url !== row.post) links.append(source(row.url, row.url.startsWith('https://x.com/') ? tr('plan.source') : t('details')));
+    if (/^\d+$/.test(row.archiveId)) {
+      const jump = el('a', tr('bn.post'), 'in-app');
+      jump.href = '../?post=' + row.archiveId;
+      links.append(jump);
+    } else if (row.post) links.append(source(row.post, tr('plan.source')));
+    if (row.url !== row.post && !(row.archiveId && row.url.startsWith('https://x.com/'))) {
+      links.append(source(row.url, row.url.startsWith('https://x.com/') ? tr('plan.source') : t('details')));
+    }
     body.append(links);
     card.append(top, artwork(row), body);
     return card;
@@ -229,7 +264,8 @@
     if (!data) return;
     results.replaceChildren();
     $('views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
-    const rows = data.banners.filter(r => (game.value === 'All' || r.game === game.value) &&
+    $('kinds').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kind === kind));
+    const rows = data.banners.filter(r => (r.kind || 'character') === kind && (game.value === 'All' || r.game === game.value) &&
       (mode !== 'watch' || saved.has(r.id)));
     const now = Date.now();
     clocks = [];
@@ -271,22 +307,29 @@
     tick();
   }
 
+  let lastCheck = 0, busy = false;
   async function load() {
+    if (busy) return;
+    busy = true;
+    lastCheck = Date.now();
     results.setAttribute('aria-busy', 'true');
-    results.replaceChildren(el('p', tr('plan.load')));
+    if (!data) results.replaceChildren(el('p', tr('plan.load')));
     try {
       const response = await fetch('schedule.json', {cache:'no-cache'});
       if (!response.ok) throw Error(response.status);
       const next = await response.json();
       if (!Array.isArray(next.banners) || !next.sources) throw Error('Invalid schedule');
+      if (data && JSON.stringify(data) === JSON.stringify(next)) return;
+      $('notice').textContent = '';
       data = next;
       render();
     } catch (e) {
       console.warn(e);
+      if (data) { $('notice').textContent = tr('plan.cached'); return; }
       const retry = el('button', tr('plan.retry'));
       retry.onclick = load;
       results.replaceChildren(el('p', tr('plan.error')),retry);
-    } finally { results.setAttribute('aria-busy', 'false'); }
+    } finally { busy = false; results.setAttribute('aria-busy', 'false'); }
   }
 
   $('dismiss').onclick = () => $('art-view').close();
@@ -297,7 +340,12 @@
     render();
   };
   document.addEventListener('lk:langchange', () => { setup(); render(); });
-  document.addEventListener('visibilitychange', tick);
+  function checkSchedule() {
+    if (!document.hidden && Date.now() - lastCheck >= 900000) load();
+  }
+  document.addEventListener('visibilitychange', () => { tick(); checkSchedule(); });
+  window.addEventListener('pageshow', () => { tick(); checkSchedule(); });
+  setInterval(checkSchedule, 900000);
   setup();
   load();
 })();

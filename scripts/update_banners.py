@@ -1,15 +1,18 @@
-"""Build the local character schedule. No request to an RSS proxy is made here."""
+"""Build the character and equipment schedule. No request to an RSS proxy is made here."""
 import argparse
 from datetime import datetime, timedelta
 from html import unescape
+from email.utils import parsedate_to_datetime
 import json
 from pathlib import Path
 import re
 
 if __package__:
+    from .equipment import announcements, paired
     from .update_feeds import now_utc, write_json_atomic, load_existing_posts, FEEDS
     from .update_planner import download, PROVIDER_ERRORS
 else:
+    from equipment import announcements, paired
     from update_feeds import now_utc, write_json_atomic, load_existing_posts, FEEDS
     from update_planner import download, PROVIDER_ERRORS
 
@@ -65,6 +68,18 @@ def parse(game, key, html):
                portrait=f"{ROOT}/art/{GAMES[game]}/character/{hero}.webp")
     if len(values) == 2:
         row["start"] = values[0].isoformat()
+    if name.endswith((": Arc", ": Motive")):
+        row.update(kind="equipment", name=unescape(name.rsplit(":", 1)[0]),
+                   portrait=row["portrait"].replace("/character/", "/equipment/"))
+    else:
+        tag = re.search(r'/art/elements/[a-z-]+/([a-z-]+)\.webp', html)
+        if tag:
+            row["element"] = tag[1].title()
+    coverage = re.search(r'"temporalCoverage":"([^"/]+)/([^"]+)"', html)
+    if coverage and not row.get("start"):
+        opening = datetime.fromisoformat(coverage[1])
+        if opening.tzinfo and opening < values[-1]:
+            row["start"] = opening.date().isoformat()
     return row
 
 
@@ -76,10 +91,14 @@ def decorate(row, posts):
     if start and not row.get("start"):
         row["start"] = start
     if key in NOTES:
-        row.update(element=element, gear=gear, lineup=lineup)
+        for attr, value in (("element", element), ("gear", gear), ("lineup", lineup)):
+            if value:
+                row[attr] = value
     hero = key.rsplit("-", 3)[0]
     if (FILE.parent / "art" / (hero + ".webp")).is_file():
         row["portrait"] = "art/" + hero + ".webp"
+    if row.get("kind") == "equipment":
+        return
     # Prefer publisher artwork. Keep the matching announcement link as provenance.
     for p in posts:
         if p.get("channel") != game or (p.get("author") or "").lstrip("@").lower() != FEEDS[game].lower():
@@ -90,14 +109,22 @@ def decorate(row, posts):
         if not tid and not (row["title"].lower() in text and row["name"].lower() in text
                             and re.search("limited board|limited-time repertoire", text)):
             continue
+        if not tid:
+            try:
+                issued = parsedate_to_datetime(p["date"]).date()
+                opening = datetime.fromisoformat(row["start"]).date()
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if not -30 <= (issued - opening).days <= 4:
+                continue
+        if str(p.get("tweet_id")).isdigit():
+            row["post"] = f"https://x.com/{FEEDS[game]}/status/{p['tweet_id']}"
         for media in p.get("media", []):
             url = media.get("url") or ""
             match = re.fullmatch(r"https://pbs\.twimg\.com/media/([\w-]+\.(?:jpg|png|webp))", url)
             if match:
                 name = "art/" + match[1]
                 row["poster"] = name if (FILE.parent / name).is_file() else url
-                if str(p.get("tweet_id")).isdigit():
-                    row["post"] = f"https://x.com/{FEEDS[game]}/status/{p['tweet_id']}"
                 return
 
 
@@ -106,13 +133,32 @@ def build(old, posts, now, fetch=download):
     checks = {}
     for game, slug in GAMES.items():
         info = checks[game] = dict(old.get("sources", {}).get(game, {}))
-        if not fetch or ("attempt" in info and now - datetime.fromisoformat(info["attempt"]) < timedelta(hours=6)):
+        if not fetch or (old.get("schema") == 2 and "attempt" in info and now - datetime.fromisoformat(info["attempt"]) < timedelta(hours=6)):
             continue
         info["attempt"] = now.isoformat(timespec="seconds")
         url = f"{ROOT}/{slug}/banners"
         try:
             keys = discover(slug, fetch(url))
-            fresh = [parse(game, key, fetch(url + "/" + key)) for key in keys]
+            gear_keys = set()
+            fresh = []
+            for key in keys:
+                html = fetch(url + "/" + key)
+                hero = parse(game, key, html)
+                fresh.append(hero)
+                gear = paired(html, slug)
+                if not gear:
+                    continue
+                gear_key, hero["gear"] = gear
+                gear_keys.add(gear_key)
+                try:
+                    item = parse(game, gear_key, fetch(url + "/" + gear_key))
+                    if item.get("kind") != "equipment":
+                        raise ValueError("Invalid equipment listing")
+                except PROVIDER_ERRORS as exc:
+                    print(f"::warning::{gear_key} unavailable ({exc}). Keeping prior equipment.")
+                    continue
+                item["character"] = hero["name"]
+                fresh.append(item)
         except PROVIDER_ERRORS as exc:
             info["failed"] = True
             print(f"::warning::{game} banners unavailable ({exc}). Keeping prior schedule.")
@@ -120,10 +166,19 @@ def build(old, posts, now, fetch=download):
         # Do not discard an active banner when a listing is temporarily incomplete.
         # Only withdraw future listings. Completed phases remain available in History.
         for key, row in list(rows.items()):
-            if (row["game"] == game and key not in keys and row.get("start")
+            if (row["game"] == game and key not in keys and key not in gear_keys
+                    and not row.get("post") and row.get("start")
                     and datetime.fromisoformat(row["start"]).date() > now.date()):
                 del rows[key]
         for row in fresh:
+            # A feed-only Arc may later acquire a provider page. Preserve its bookmark.
+            if row.get("kind") == "equipment":
+                for k, cached in rows.items():
+                    if (k.startswith("equipment-") and cached["game"] == game
+                            and cached["name"].casefold() == row["name"].casefold()
+                            and abs(datetime.fromisoformat(cached["end"]) - datetime.fromisoformat(row["end"])) < timedelta(hours=12)):
+                        row["id"] = k
+                        break
             previous = rows.get(row["id"], {})
             if "start" not in row and previous.get("start"):
                 row["start"] = previous["start"]
@@ -138,9 +193,10 @@ def build(old, posts, now, fetch=download):
                                   url=f"https://x.com/NTE_GL/status/{tid}"))
     for row in rows.values():
         decorate(row, posts)
+    announcements(rows, posts)
     if not rows:
         raise ValueError("Missing schedule")
-    return dict(sources=checks, banners=list(rows.values()))
+    return dict(schema=2, sources=checks, banners=list(rows.values()))
 
 
 if __name__ == "__main__":
@@ -150,4 +206,4 @@ if __name__ == "__main__":
     old = json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else {}
     result = build(old, load_existing_posts()[1], now_utc(), None if args.offline else download)
     write_json_atomic(FILE, result)
-    print(f"Indexed {len(result['banners'])} character banners")
+    print(f"Indexed {len(result['banners'])} banners")

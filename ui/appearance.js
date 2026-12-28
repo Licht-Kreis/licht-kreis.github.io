@@ -250,3 +250,42 @@
     update();
   });
 })();
+
+// Use document transitions for same-origin links and browser Back/Forward.
+// Native navigation keeps scroll restoration, keyboard links and new tabs intact.
+(() => {
+  const root = document.documentElement;
+  const depth = url => new URL(url).pathname.split('/').filter(p => p && p !== 'index.html').length;
+  // The archive sends no referrer. Carry only route depth through same-tab navigation.
+  function enter() {
+    if (root.dataset.still === 'true') return;
+    root.dataset.enter = 'true';
+    setTimeout(() => delete root.dataset.enter, 600);
+  }
+  window.addEventListener('pageswap', event => {
+    event.viewTransition?.ready.catch(() => {});
+    try { sessionStorage.setItem('lk-route', JSON.stringify([depth(location.href), Date.now()])); } catch {}
+  });
+  window.addEventListener('pagereveal', event => {
+    const from = window.navigation?.activation?.from?.url || document.referrer;
+    let previous = from ? depth(from) : 0;
+    try {
+      const [level, time] = JSON.parse(sessionStorage.getItem('lk-route') || '[]');
+      sessionStorage.removeItem('lk-route');
+      if (Date.now() - time < 15000) previous = level;
+    } catch {}
+    root.dataset.direction = previous > depth(location.href) ? 'back' : 'forward';
+    const transition = event.viewTransition;
+    if (!transition) {
+      if (from || previous) enter();
+      return;
+    }
+    // A late stylesheet or a browser snapshot timeout can cancel native motion.
+    transition.ready.catch(enter);
+    if (root.dataset.still === 'true') transition.skipTransition();
+  });
+  if (!('onpagereveal' in window) && document.referrer.startsWith(location.origin + '/')) {
+    enter();
+    root.dataset.direction = depth(document.referrer) > depth(location.href) ? 'back' : 'forward';
+  }
+})();

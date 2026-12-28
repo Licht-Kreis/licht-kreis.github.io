@@ -1,8 +1,39 @@
 """Stage only public files and a tiny landing-page preview for GitHub Pages."""
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
+
+
+def link_announcements(archive: Path, snapshot: dict) -> None:
+    """Only create internal links for posts present in this exact deployment."""
+    lookup = {}
+    def index(posts, month):
+        for p in posts:
+            tid = str(p.get("tweet_id", ""))
+            if tid.isdigit():
+                lookup.setdefault(tid, month)
+    index(snapshot["posts"], "")
+    for entry in snapshot.get("archive_months", []):
+        path = entry["path"]
+        if not re.fullmatch(r"history/[0-9]{4}-[0-9]{2}\.json", path):
+            continue
+        index(json.loads((archive / path).read_text(encoding="utf8"))["posts"], entry["month"])
+    def save(path, data):
+        path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    save(archive / "post-index.json", {k:v for k,v in lookup.items() if v})
+    for name in ("planner.json", "banners/schedule.json"):
+        file = archive / name
+        if not file.exists():
+            continue
+        data = json.loads(file.read_text(encoding="utf8"))
+        for key in ("events", "codes", "banners"):
+            for row in data.get(key, []):
+                match = re.search(r"^https://(?:x|twitter)\.com/\w+/status/(\d+)", row.get("post") or row.get("url", ""))
+                if match and match[1] in lookup:
+                    row["archiveId"] = match[1]
+        save(file, data)
 
 
 def prepare(target: Path) -> None:
@@ -15,6 +46,7 @@ def prepare(target: Path) -> None:
         shutil.copytree(folder, target / folder)
 
     snapshot = json.loads((target / "archive/feeds.json").read_text(encoding="utf-8"))
+    link_announcements(target / "archive", snapshot)
     # Keep externally supplied text in JSON, separate from the HTML template.
     preview = {
         "rss_health": dict.fromkeys(snapshot.get("rss_health") or snapshot.get("channels", {})),

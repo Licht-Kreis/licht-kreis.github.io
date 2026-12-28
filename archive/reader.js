@@ -22,6 +22,7 @@ const archiveFallback = {
   "hlth.metrics": "Archive details",
   "hlth.problems": "Feeds unavailable",
   "bn.short": "Banners",
+  "bn.missing": "This post is unavailable. Try refreshing the archive.",
   "hlth.errors": "RSS errors",
   "hlth.none": "None",
   "hlth.unknown": "Unknown",
@@ -491,6 +492,8 @@ function syncUrlState() {
   if (unreadOnly) params.set('unread', '1');
   if ($('sort').value !== 'new') params.set('sort', $('sort').value);
   if ($('view').value !== 'masonry') params.set('view', $('view').value);
+  const tid = new URLSearchParams(location.search).get('post');
+  if (/^\d{1,22}$/.test(tid)) params.set('post', tid);
   const qs = params.toString();
   const next = qs ? `${location.pathname}?${qs}` : location.pathname;
   history.replaceState(null, '', next + location.hash);
@@ -506,7 +509,10 @@ function channelAvatar(key) {
   const img = el('img');
   img.className = 'channel-avatar';
   img.alt = '';
-  img.onerror = () => img.replaceWith(icon('channel'));
+  img.onerror = () => {
+    img.onerror = () => img.replaceWith(icon('channel'));
+    img.src = 'icons/' + key + (key === 'MyriaSands' ? '.png' : '.jpg');
+  };
   img.src = href;
   return img;
 }
@@ -1152,6 +1158,34 @@ function reset({ skipAnimation = false } = {}) {
 
 /* ---------- Data loading & sharded history ---------- */
 
+// Resolve direct links without scrolling the gallery or fetching all past months.
+let postRequest = 0;
+async function openArchivePost(id, trigger = null, onMissing = null) {
+  if (!/^\d{1,22}$/.test(id)) return;
+  const request = ++postRequest;
+  const active = () => request === postRequest && (!trigger || (trigger.isConnected && $('planner').open));
+  try {
+    let post = posts.find(p => String(p.tweet_id) === id);
+    if (!post) {
+      const index = await fetch('post-index.json', {cache:'no-cache'});
+      if (!index.ok) throw Error('Index unavailable');
+      const month = (await index.json())[id];
+      if (!/^\d{4}-\d{2}$/.test(month)) throw Error('Missing record');
+      const res = await fetch('history/' + month + '.json', {cache:'no-cache'});
+      if (!res.ok) throw Error('History unavailable');
+      const raw = (await res.json()).posts.find(p => String(p.tweet_id) === id);
+      if (!raw) throw Error('Post unavailable');
+      post = preprocessPost(raw);
+    }
+    if (active()) openDetails(post, trigger);
+  } catch {
+    if (!active()) return;
+    if (onMissing) onMissing();
+    else showToast(tr('bn.missing'), {duration: 8000});
+  }
+}
+let initialPost = new URLSearchParams(location.search).get('post');
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -1169,6 +1203,10 @@ async function refresh() {
     lastPollAt = Date.now();
     reset();
     restorePosition();
+    if (initialPost) {
+      openArchivePost(initialPost);
+      initialPost = null;
+    }
   } catch (err) {
     $('status').textContent = tr('status.snapshotErr', { msg: err.message });
   } finally {
@@ -1595,6 +1633,11 @@ for (const id of ['detail', 'lightbox', 'planner', 'health-dialog', 'activity-di
 }
 
 $('detail').addEventListener('close', () => {
+  const url = new URL(location.href);
+  if (url.searchParams.has('post')) {
+    url.searchParams.delete('post');
+    history.replaceState(null, '', url);
+  }
   $('content').replaceChildren();
   if (unreadOnly) reset({ skipAnimation: true });
   if (lastTriggerCard?.isConnected) lastTriggerCard.focus();
