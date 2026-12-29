@@ -59,7 +59,7 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
 # Only publish known site assets, even when extra files exist in public folders.
 PUBLIC = re.compile(
     r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
-    r"|ui/(?:card-motion\.js|appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
+    r"|ui/(?:ambient\.js|card-motion\.js|appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
     r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
     r"|archive/(?:index\.html|(?:reader|planner|viewer|inbox)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
     r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"

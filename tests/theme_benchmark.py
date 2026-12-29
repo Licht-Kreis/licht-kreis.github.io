@@ -41,7 +41,8 @@ def measure(browser, client, base, root, theme, paused):
             cards:document.querySelectorAll('.card').length,
             blur:[...document.querySelectorAll('body *')].filter(el =>
                 el.getBoundingClientRect().width && getComputedStyle(el).backdropFilter.includes('blur(')).length,
-            ambient:document.querySelector('.ambient').getAnimations({subtree:true}).length
+            ambient:Number(document.querySelector('.ambient').dataset.running === 'true' ||
+              document.querySelector('.ambient').getAnimations({subtree:true}).some(a => a.playState === 'running'))
         })""")
         start = cpu()
         page.wait_for_timeout(1000)
@@ -80,7 +81,7 @@ def main():
             browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
                                          args=["--disable-gpu"] if opts.software else [])
             client = browser.new_browser_cdp_session()
-            for theme in ("fluent", "classic", "metro"):
+            for theme in ("fluent", "metro"):
                 for paused in (True, False):
                     runs = {path: [] for path in servers}
                     for _ in range(opts.runs):

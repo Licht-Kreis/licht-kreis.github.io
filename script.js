@@ -78,17 +78,33 @@ async function initArchiveTile() {
 }
 initArchiveTile();
 
-// One pointer sample per frame. Metro keeps its flat tile surface.
-for (const card of document.querySelectorAll('.identity-card')) {
-  let frame;
-  card.addEventListener('pointermove', ({ clientX, clientY, pointerType }) => {
-    const { theme, still } = document.documentElement.dataset;
-    if (frame || pointerType !== 'mouse' || theme === 'metro' || still === 'true') return;
-    frame = requestAnimationFrame(() => {
-      const { left, top, width, height } = card.getBoundingClientRect();
-      card.style.setProperty('--tilt-x', (0.5 - (clientY - top) / height) * 2 + 'deg');
-      card.style.setProperty('--tilt-y', ((clientX - left) / width - 0.5) * 2 + 'deg');
-      frame = null;
-    });
-  }, { passive: true });
+// Keep the links accessible without JS. Only collapse the menu after setup.
+const toggle = document.getElementById('menu-toggle');
+const nav = document.getElementById('main-nav');
+const compact = matchMedia('(max-width: 780px)');
+function menu(open) {
+  toggle.hidden = !compact.matches;
+  toggle.setAttribute('aria-expanded', String(open));
+  nav.hidden = compact.matches && !open;
 }
+menu(false);
+toggle.onclick = () => {
+  menu(nav.hidden);
+  if (!nav.hidden) nav.querySelector('a').focus({preventScroll:true});
+};
+compact.addEventListener('change', () => menu(false));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && compact.matches && !nav.hidden) {
+    menu(false);
+    toggle.focus({preventScroll:true});
+  }
+});
+document.addEventListener('click', e => {
+  if (!compact.matches || nav.hidden || toggle.contains(e.target)) return;
+  menu(false);
+});
+document.addEventListener('focusin', e => {
+  if (compact.matches && !nav.contains(e.target) && !toggle.contains(e.target)) menu(false);
+});
+
+installCardTilt(document.getElementById('home'), '.identity-card, .shortcut, .community, .organization-link');

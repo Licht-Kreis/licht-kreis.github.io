@@ -2,13 +2,14 @@
 (() => {
   'use strict';
   const root = document.documentElement;
-  const themes = ['metro', 'fluent', 'classic'];
+  const themes = ['metro', 'fluent'];
   const effects = ['slide', 'turnstile'];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const read = (key, choices) => {
     try {
       const value = localStorage.getItem(key);
       if (choices.includes(value)) return value;
+      if (key === 'lk-theme' && value !== null) localStorage.removeItem(key);
     } catch { /* Private browsing can disallow storage. */ }
     return choices[0];
   };
@@ -184,7 +185,6 @@
       <fieldset><legend data-i18n="ui.theme">Theme</legend>
         <label><input type="radio" name="theme" value="metro"><span><i class="sample metro"></i>Metro</span></label>
         <label><input type="radio" name="theme" value="fluent"><span><i class="sample fluent"></i>Fluent</span></label>
-        <label><input type="radio" name="theme" value="classic"><span><i class="sample classic"></i><span data-i18n="ui.classic">Classic</span></span></label>
       </fieldset>
       <fieldset><legend data-i18n="ui.effect">Tile animation</legend>
         <label><input type="radio" name="effect" value="slide"><span>
@@ -245,8 +245,9 @@
       save('paused', paused ? '1' : '0');
     };
     menu.onchange = ({ target }) => {
-      if (target.name === 'theme') theme = target.value;
-      else effect = target.value;
+      if (target.name === 'theme' && themes.includes(target.value)) theme = target.value;
+      else if (target.name === 'effect' && effects.includes(target.value)) effect = target.value;
+      else return;
       save(target.name, target.value);
     };
     function reload() {

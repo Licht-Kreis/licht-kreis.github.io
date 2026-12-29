@@ -53,7 +53,7 @@ def check(page, base, root):
     for lang in ("es-419", "ja", "de", "en"):
         page.select_option(".lang-switch", lang)
         assert not re.search(r"\b(?:bn|hlth|plan|arch)\.", page.inner_text("body"))
-        for theme in ("classic", "fluent", "metro"):
+        for theme in ("fluent", "metro"):
             page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
             for w in (320, 375, 768, 1152, 1600):
                 page.set_viewport_size(dict(width=w, height=900))
@@ -96,7 +96,7 @@ def check(page, base, root):
     page.keyboard.press("Escape")
     until(page, "!location.search.includes('month=')")
     assert not errors, errors
-    print("Regional deadlines, reset clocks, display zones, tilt, reduced motion and 60 layouts OK")
+    print("Regional deadlines, reset clocks, display zones, tilt, reduced motion and 40 layouts OK")
 
 
 def run(test=check):

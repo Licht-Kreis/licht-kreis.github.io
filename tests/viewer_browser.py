@@ -109,7 +109,7 @@ def check(browser, base):
     page.wait_for_selector('#lightbox',state='hidden')
     assert page.evaluate("localStorage.getItem('lk-media-favorites')")=='[]'
     page.mouse.move(1,1)
-    for theme in ['metro','fluent','classic']:
+    for theme in ['metro','fluent']:
         page.evaluate("t=>document.documentElement.dataset.theme=t",theme)
         card.press('Enter')
         page.wait_for_selector('#detail[open]')

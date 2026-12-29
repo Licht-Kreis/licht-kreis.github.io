@@ -17,7 +17,7 @@ class ArchiveTests(unittest.TestCase):
             root = Path(tmp)
             prepare(root)
             for name in (".well-known/atproto-did", ".nojekyll", "branding/licht-kreis-mark.svg",
-                         "ui/appearance.js", "ui/appearance.css", "ui/dial.svg", "ui/ribbon.svg",
+                         "ui/ambient.js", "ui/appearance.js", "ui/appearance.css", "ui/dial.svg", "ui/ribbon.svg",
                          "archive/reader.js", "archive/feeds.json", "archive/index.html"):
                 self.assertEqual((root / name).read_bytes(), Path(name).read_bytes())
             self.assertFalse((root / "scripts").exists())

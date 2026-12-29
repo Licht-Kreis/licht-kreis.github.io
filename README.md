@@ -52,7 +52,9 @@ Open **Inbox** alongside Favorites. The first successful archive visit establish
 
 ## Appearance and live tiles
 
-Use the palette button on any page. The default is Metro with Slide. Saved selections take precedence. Metro uses a Start layout with animated geometric panels. Classic keeps the monochrome seal and thin waves. Every theme supports both the sliding and 3D turnstile transitions. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop the backgrounds and tiles together. Reduced motion in the operating system takes precedence.
+Use the palette button on any page to choose Metro or Fluent. Metro with Slide is the default. An obsolete theme preference falls back to Metro without changing any other settings. Both themes support sliding and 3D turnstile live tiles. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop backgrounds, tilt effects and tiles. The operating system’s reduced motion setting takes precedence.
+
+The [Communities](https://licht-kreis.github.io/#communities) section links directly to the three spaces. To rotate an invitation, edit the corresponding link in `index.html` and the target in `tests/theme_browser.py`. The site serves platform icons locally, from [Colibri Social](https://colibri.social/favicon.svg?v=1), [Root](https://rootapp.gg/) and the existing Steam icon. No chat widgets or tracking scripts are embedded.
 
 The shared settings use `lk-theme`, `lk-effect` and `lk-paused` in the current browser. All pages listen for changes in other tabs. The animation code in `ui/appearance.js` runs only for visible tiles and pauses while a reader dialog is open. Multi-attachment cards load additional images or posters on demand. Opening the post still shows all its attachments.
 
@@ -77,12 +79,17 @@ python -B tests/inbox_browser.py
 
 ### Theme performance
 
-The shared background has one moving layer per theme. Fluent translates the ribbon, Classic moves one pair of waves, and Metro moves its folded panels together. The large gradients and secondary lines stay still. Translucent controls and cards use tinted surfaces without sampling and blurring the content underneath. Pausing motion stops CSS animation and disconnects the live tile observer until motion resumes.
+Each page opens with a background-only intro. Metro reveals its panorama with a diagonal sweep. Hovering over open space lights a tile, and clicking or tapping fans out a diamond of flips. Fluent unfolds its ribbons from a single line over 2.1 seconds. Hovering draws the crests toward the pointer, and clicking or tapping sends out a ripple. Controls, cards and scrolling are excluded.
+
+The shared renderer in `ui/ambient.js` uses one canvas with a capped pixel count. Metro draws the panorama on setup or resize, then animates up to 24 tile faces via transforms and opacity. Fluent advances by elapsed time, with `drift` set to 0.40. It targets 30 paints per second, up to 60 during the home page intro or interaction, and 20 under load. Archive and banner pages use fewer bands.
+
+Hidden tabs, dialogs, Pause motion and reduced motion stop the renderer and disable background interactions. Resuming, changing theme and resizing skip the intro. The browser tests simulate 60, 120, 144, 240 and 300 Hz frame clocks and compare wave geometry after 12 seconds. They also exercise mouse and touch input on all three pages.
 
 Run the theme regression checks with Playwright and Chromium installed.
 
 ```bash
 python -B tests/theme_browser.py
+python -B tests/ambient_browser.py
 ```
 
 Measure the gallery in the current checkout or compare it with a second copy. The benchmark only serves the folders you name on loopback while it runs. It substitutes the same local image for remote media and blocks external requests.
@@ -92,7 +99,7 @@ python -B tests/theme_benchmark.py --software --runs 3
 python -B tests/theme_benchmark.py --software --runs 3 ../previous-version .
 ```
 
-Use identical feed snapshots for a comparison. The script reports medians from three trials at 1440 × 900 with motion paused and enabled. Each trial samples a stationary second, then schedules 60 scroll steps with requestAnimationFrame. It reports total scroll time, the 95th percentile frame interval, aggregate browser process CPU seconds, the number of backdrop blurs on laid-out elements and the number of background animations. Some CPU time can overlap work on other cores. Omit `--software` to allow Chromium's default rendering path. Browser, hardware, refresh rate and background activity all affect the results.
+Use identical feed snapshots for a comparison. The script reports medians from three trials at 1440 × 900 with motion paused and enabled. Each trial samples a stationary second, then schedules 60 scroll steps with requestAnimationFrame. It reports total scroll time, the 95th percentile frame interval, aggregate browser process CPU seconds, the number of backdrop blurs on laid-out elements and whether background motion is running (1 or 0). Some CPU time can overlap work on other cores. Omit `--software` to allow Chromium's default rendering path. Browser, hardware, refresh rate and background activity all affect the results.
 
 ### Inline media
 

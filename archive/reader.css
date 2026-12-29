@@ -23,17 +23,6 @@ a {
   text-decoration: none;
 }
 
-.archive-page .xmb-wave {
-  stroke: rgba(220, 225, 240, 0.32);
-  opacity: 0.85;
-  stroke-width: 1.8;
-}
-
-.archive-page .wave-two {
-  stroke: rgba(182, 154, 91, 0.4);
-  opacity: 0.65;
-}
-
 /* Header & layout */
 .archive-header {
   display: flex;

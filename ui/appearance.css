@@ -79,7 +79,6 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
 .sample { display: block; width: 100%; height: 44px; border-radius: 3px }
 .sample.fluent { background: radial-gradient(circle at 67% 46%, #efd29a 0 12%, transparent 14% 22%, #ebd28d 23% 24%,transparent 26%), url("ribbon.svg?v=perf1") center/cover,#121720 }
 .sample.metro { background: linear-gradient(90deg,transparent 47%,#04171f 47% 53%,transparent 53%),linear-gradient(#0499b1 45%,#04171f 45% 55%,#036990 55%) }
-.sample.classic { background: radial-gradient(circle,#ddd 0 15%,transparent 16% 29%,#756645 30% 31%,transparent 32%),#0b0b0d }
 .archive-header { position: relative; z-index: 5 }
 .archive-header-right { display: flex; align-items: center; gap: 24px }
 .archive-header img { filter: invert(1) }
@@ -93,77 +92,43 @@ button.pause-motion { font-size: 13px; color: var(--muted); background: transpar
   .archive-header { padding-block: 12px }
 }
 
-/* Static light and detail share the fixed background. Only one cropped
-   layer moves in Fluent or Classic, with no animated filters or masks. */
+/* The static lighting remains visible without JS and under reduced motion. */
 .ambient {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  contain: strict;
-  pointer-events: none;
-}
-.xmb-wave {
-  position: absolute;
-  width: 120%;
-  height: 60%;
-  left: -10%;
-  fill: none;
-  stroke: #c6d1ff3b;
-  stroke-width: 1;
-  opacity: .6;
-}
-.wave-one { top: 11% }
-.wave-two { top: 26%; opacity: .4; stroke: #dfb86d80 }
-.ribbons {
-  --full-height: clamp(570px,83svh,980px);
-  position: absolute;
-  inset: calc(var(--full-height) * 80 / 680) -8% auto;
-  height: calc(var(--full-height) * 500 / 680);
-  background: url("ribbon.svg?v=perf1") center/100% 100% no-repeat;
-  animation: waveFloat 12s ease-in-out infinite alternate;
-}
-@keyframes waveFloat {
-  from { transform: translate(-3%, 2%) }
-  to { transform: translate(4%, -5%) }
-}
-[data-theme="fluent"] .ambient {
+  position:fixed; inset:0; z-index:-1; overflow:hidden; contain:strict;
+  pointer-events:none; isolation:isolate;
   background:
-    radial-gradient(circle at 65% 22%,#eacd8c77 .7px,transparent 1.5px) 0 0/277px 194px,
-    radial-gradient(circle at 26% 74%,#ffffff55 .6px,transparent 1.2px) 0 0/173px 173px,
-    radial-gradient(ellipse at 70% 34%, #303b5a, #171c2c 32%, #080a10 75%);
+    radial-gradient(circle at 65% 22%,#ffe8b88c .65px,transparent 1.5px) 0 0/257px 197px,
+    radial-gradient(circle at 26% 74%,#d0e4ff85 .6px,transparent 1.2px) 0 0/171px 161px,
+    radial-gradient(ellipse at 15% 72%,#925bdd20,transparent 44%),
+    radial-gradient(ellipse at 79% 36%,#343e69 0%,#19203c 29%,transparent 61%),
+    linear-gradient(157deg,#0b0d19,#10162a 40%,#090b15 75%);
 }
-[data-theme="fluent"] .archive-page .ambient {
-  background: radial-gradient(ellipse at 70% 34%, #272f49, #151925 32%, #080a10 75%);
+.ambient canvas { display:block; width:100%; height:100% }
+[data-theme=metro] .ambient {
+  background:radial-gradient(ellipse at 96% 32%,#00698c,transparent 58%),
+    linear-gradient(118deg,#00121f 8%,#002338 47%,#003e59);
 }
-[data-theme="fluent"] .xmb-wave { opacity: .28 }
-[data-theme="fluent"] .wave-two { opacity: .19 }
-[data-theme="classic"] .wave-one { animation: waveFloat 14s ease-in-out infinite alternate }
-body:has(dialog[open]) .ambient * { animation-play-state: paused }
+.ambient i {
+  position:absolute; opacity:0;
+  background:linear-gradient(130deg,#8cfaff,#1997ec 75%);
+  border:1px solid #87faff;
+}
+.ambient i:nth-child(3n) { background:linear-gradient(135deg,#39bbff,#006ee0); border-color:#3aceff }
+.ambient i:nth-child(4n) { background:linear-gradient(135deg,#00172b,#00101d); border-color:#075b84 }
+[data-theme=metro] .ambient::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(102deg,#030b1860 4%,transparent 65%);
+}
+@media (max-width:740px) {
+  [data-theme=metro] .ambient::after { background:linear-gradient(155deg,#00112570,transparent 96%) }
+}
+[data-theme=metro] .archive-page .ambient::after { background:linear-gradient(117deg,#01091594,#02082020 77%) }
+[data-theme=fluent] .archive-page .ambient { background:radial-gradient(ellipse at 77% 39%,#252e52,#10172c 45%,#080c19) }
 :root[data-theme="fluent"] .hero h1 em {
   color: transparent;
   background: linear-gradient(120deg, #fff0ce, #efce8e 60%, #deb778);
   background-clip: text;
 }
-
-/* Classic retains the monochrome palette, mono navigation and white seal. */
-:root[data-theme="classic"] { --gold: #c6a869; --sans: "Manrope", sans-serif; --control: 2px }
-[data-theme="classic"] .ambient { background: radial-gradient(ellipse at 70% 40%, #20242e, #0b0c0f 49%, #08090b) }
-[data-theme="classic"] :is(.ribbons,.dial,.wordmark-logo) { display: none }
-[data-theme="classic"] .wordmark__sigil { display: grid; place-items: center; width: 31px; height: 31px; border: 1px solid var(--gold); color: var(--gold); font: 12px var(--mono); transform: rotate(45deg) }
-.wordmark__sigil > span { transform: rotate(-45deg) }
-[data-theme="classic"] .nav-link { font: 13px var(--mono) }
-[data-theme="classic"] .nav-link::after { width: 100%; height: 1px; left: 0 }
-[data-theme="classic"] h1 em, [data-theme="classic"] h2 em { color: #a4a5ad }
-[data-theme="classic"] .discover { background: transparent; padding-inline: 0; font: 12px var(--mono); letter-spacing: .1em; color: var(--white); text-transform: uppercase }
-[data-theme="classic"] .discover__icon { border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); padding: 6px 10px; order: 0 }
-[data-theme="classic"] .mark-disc { background: #eee; border-radius: 50%; box-shadow: 0 0 80px #ffffff18 }
-[data-theme="classic"] .mark-disc img { filter: none; width: 86% }
-[data-theme="classic"] .hero__mark { background: transparent }
-[data-theme="classic"] .mark-caption { display: block; position: absolute; font: 10px var(--mono); letter-spacing: .12em; color: var(--muted) }
-.mark-caption--top { top: 3% }
-.mark-caption--bottom { bottom: 3% }
-[data-theme="classic"] .eyebrow-index { display: inline-block; color: var(--muted) }
 
 [data-theme="fluent"] .archive-page :is(button, input, select, .action-link, .attachment, .choice-group) { border-radius: var(--control) }
 [data-theme="fluent"] .archive-page :is(.card,dialog,.rich-panel,.activity-tile) { border-radius: var(--radius) }
@@ -178,7 +143,7 @@ body:has(dialog[open]) .ambient * { animation-play-state: paused }
 [data-theme="fluent"] .archive-page .choice-group button[aria-pressed="true"] { box-shadow: inset 0 -2px var(--gold); border-color: transparent }
 [data-theme="fluent"] .archive-page #search:focus { background: #0d0f19; box-shadow: inset 0 -2px var(--gold) }
 
-/* Metro — a panorama of sliding, folded panels behind a two-column Start layout. */
+/* Metro — a panorama of folded checkerboard panels behind a two-column Start layout. */
 :root[data-theme="metro"] {
   --bg: #001019;
   --gold: #4ce6f9;
@@ -190,27 +155,18 @@ body:has(dialog[open]) .ambient * { animation-play-state: paused }
   --sans: "Segoe UI", "Open Sans", "Manrope", sans-serif;
   --mono: var(--sans);
 }
-[data-theme="metro"] .ambient { background: linear-gradient(120deg,#041019 15%,#063149 72%,#01808e 135%) }
-[data-theme="metro"] :is(.xmb-wave,.ribbons,.hero__mark) { display: none }
-/* Rasterize the folded panels together and translate the entire sheet. */
-.panorama { display:none }
-[data-theme="metro"] .panorama { display:block; position:absolute; inset:0; animation:panorama 16s ease-in-out infinite alternate }
-[data-theme="metro"] .planes { position: absolute; inset: -12%; transform: skew(-24deg); background: linear-gradient(90deg, transparent 55%, #36dbff0e 55% 78%, transparent 78%) }
-.planes i { position: absolute; inset: 0; display: none; transform-origin: center }
-[data-theme="metro"] .planes i { display: block; background: linear-gradient(90deg, #016da73d, #0db9ee2e); clip-path: polygon(23% 100%,70% 0,84% 0,66% 100%) }
-[data-theme="metro"] .planes i:nth-child(2) { clip-path: polygon(5% 0,35% 0,100% 86%,100% 100%,85% 100%); background: linear-gradient(90deg, #0063d41f, #00b2bf55) }
-[data-theme="metro"] .planes i:nth-child(3) { clip-path: polygon(0 68%,90% 32%,52% 100%,0 100%); background: linear-gradient(0deg, #010a1b92, #04142622) }
-@keyframes panorama { from { transform: translateX(-7%) } to { transform: translateX(7%) } }
+[data-theme="metro"] .hero__mark { display:none }
 [data-theme="metro"] :is(.topbar,.archive-header) { background: none; border: 0; backdrop-filter: none }
 [data-theme="metro"] .wordmark { font-weight: 500; letter-spacing: .12em }
-[data-theme="metro"] .nav-link { font-weight: 300; font-size: clamp(16px,1.6vw,24px); text-transform: lowercase; color: #b0c9d6 }
+[data-theme="metro"] .nav-link { font-weight: 300; font-size: clamp(16px,1.38vw,21px); text-transform: lowercase; color: #b0c9d6 }
 [data-theme="metro"] .nav-link::after { display: none }
 [data-theme="metro"] .nav-link:is(.active,:hover) { color: var(--gold) }
 [data-theme="metro"] .start { display: grid; align-items: center; grid-template-columns: 45fr 55fr; column-gap: 5%; min-height: min(92svh,900px); align-content: center; padding-top: 26px }
 [data-theme="metro"] .hero { display: block; min-height: 0; padding: 32px 0 }
 [data-theme="metro"] :is(.hero h1,.section-heading h2,.elsewhere h2,.identity-title h3,.archive-page h1,.activity-heading h2) { font-weight: 300; letter-spacing: -.04em; text-transform: lowercase; line-height: 1.06 }
 [data-theme="metro"] .hero h1 { font-size: clamp(56px,5.7vw,92px); margin: 22px 0 30px; word-spacing: 0 }
-[data-theme="metro"] .hero h1 em { display: block }
+[data-theme="metro"] .hero h1 { text-wrap:balance }
+[data-theme="metro"] .hero h1 em { display:block }
 [data-theme="metro"] .eyebrow-line { display: none }
 [data-theme="metro"] :is(.hero__description,.elsewhere__right > p,.section-note) { font-weight: 400; line-height: 1.55 }
 [data-theme="metro"] .hero__meta { grid-column: 1/-1; margin-top: clamp(40px, 8vh, 100px) }
@@ -299,14 +255,13 @@ html[data-still="true"] .reveal { opacity: 1; transform: none }
 [data-theme="metro"] .tile-title, [data-theme="metro"] .tile-bar h2 { line-height: 1.17 }
 [data-theme="metro"] .transmissions .alternate .tile-title { font-size: clamp(17px, 1.8vw, 25px) }
 @media (max-width: 760px) {
-  [data-theme="fluent"] .ribbons { opacity: .62 }
   .transmissions .alternate small:first-child { margin-bottom: 5px; font-size: 12px }
   .tile-bar h2 { flex-shrink: 0 }
   [data-theme="metro"] .tile-bar h2 { font-size: clamp(20px, 6vw, 28px) }
 }
 
 /* Route motion is independent of the live tile effect. */
-html { --route-in: lk-fade-in; --route-out: lk-fade-out; --side: 1; --pivot: 0% }
+html { --side: 1; --pivot: 0% }
 html[data-direction=back] { --side: -1; --pivot: 100% }
 html[data-theme=fluent] { --route-in: lk-slide-in; --route-out: lk-slide-out }
 html[data-theme=metro] { --route-in: lk-turn-in; --route-out: lk-turn-out }
@@ -331,8 +286,48 @@ html[data-theme=metro] { --route-in: lk-turn-in; --route-out: lk-turn-out }
 @keyframes lk-slide-out { to { opacity:0; transform:translateX(calc(var(--side)*max(-9vw,-100px))) } }
 @keyframes lk-turn-in { from { opacity:0; transform:perspective(1600px) rotateY(calc(var(--side)*68deg)) } }
 @keyframes lk-turn-out { to { opacity:0; transform:perspective(1600px) rotateY(calc(var(--side)*-64deg)) } }
-@keyframes lk-fade-in { from { opacity:0 } }
-@keyframes lk-fade-out { to { opacity:0 } }
 html[data-still=true]::view-transition-group(*),
 html[data-still=true]::view-transition-old(*),
 html[data-still=true]::view-transition-new(*) { animation:none }
+
+/* Decorative layers remain behind the page and never receive input. */
+.ambient :is(.tile-light,.tile-pulse,.silk-pulse) { position:absolute; pointer-events:none }
+.tile-light {
+  border:1px solid #8defff65;
+  background:linear-gradient(135deg,#95feff42,#09baf512);
+  box-shadow:inset 2px 2px 0 #bbffff26;
+  animation:lk-tile-light .34s cubic-bezier(.18,.77,.28,1) both;
+}
+@keyframes lk-tile-light {
+  from { opacity:0; transform:perspective(480px) rotateY(-32deg) }
+  to { opacity:1; transform:perspective(480px) rotateY(-5deg) rotateX(4deg) }
+}
+.tile-pulse {
+  border:1px solid #d3ffffcc;
+  background:linear-gradient(135deg,#c3ffff88,#00cafa50);
+  animation:lk-tile-pulse .78s ease-out both;
+}
+@keyframes lk-tile-pulse {
+  from { opacity:.95; transform:scale(.84) }
+  24% { opacity:1; transform:scale(1) }
+  to { opacity:0; transform:perspective(460px) rotateX(-90deg) }
+}
+.silk-pulse, .silk-pulse::before {
+  border-radius:50%; border:1px solid #efd08bba;
+  background:radial-gradient(closest-side,transparent 56%,#bccfff24 95%,#fff6c736 99%,transparent);
+  animation:lk-silk-pulse 1.45s cubic-bezier(.14,.52,.33,1) both;
+}
+.silk-pulse::before {
+  position:absolute; content:""; inset:15%; border-color:#ccdcffb5;
+  animation:lk-silk-echo 1s .12s ease-out both;
+}
+@keyframes lk-silk-pulse {
+  from { opacity:0; transform:scale(.08) }
+  13% { opacity:.92 }
+  to { opacity:0; transform:scale(1) }
+}
+@keyframes lk-silk-echo {
+  from { opacity:0; transform:scale(.44) }
+  25% { opacity:.85 }
+  to { opacity:0; transform:scale(1.25) }
+}

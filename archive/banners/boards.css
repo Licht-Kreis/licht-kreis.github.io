@@ -65,7 +65,6 @@
 #art-view img { width:auto; max-height:75dvh; margin:0 auto; object-fit:contain }
 #art-view img[src$=".webp"] { min-height:min(45dvh,380px) }
 @media(hover:hover) { .board:hover { border-color:#ffffff55 } .cover:hover img { transform:scale(1.035) } }
-[data-theme=classic] .board { border-radius:2px; background:#101116df }
 [data-theme=metro] .board { border-radius:0; background:#06283a; box-shadow:none; backdrop-filter:none; border:none }
 [data-theme=metro] .boards h1 { font-weight:300 }
 [data-theme=metro] .board-grid { gap:10px }
@@ -143,7 +142,6 @@
 .reset-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,465px),1fr)); gap:18px }
 .reset-panel, .pending-games .game-line { min-width:0; background:#181d29eb; border:1px solid var(--line); border-radius:var(--radius) }
 [data-theme=metro] :is(.reset-panel,.pending-games .game-line) { background:#06283a; border:0; border-radius:0 }
-[data-theme=classic] :is(.reset-panel,.pending-games .game-line) { background:#101116df; border-radius:2px }
 .reset-panel { overflow:hidden; animation:board-in .3s backwards }
 .reset-panel .game-line { font-size:17px; padding:17px 20px; background:color-mix(in srgb,var(--gold) 8%,transparent); flex-wrap:wrap }
 .reset-panel a { color:var(--gold); margin-left:auto; font-size:14px }

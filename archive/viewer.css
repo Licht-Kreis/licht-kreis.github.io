@@ -13,7 +13,6 @@
   max-width:98vw; overflow:hidden; background:#101319; color:#f5f7fb; border-color:var(--edge)
 }
 [data-theme=metro] #lightbox[open] { background:#051b26; border-color:var(--gold) }
-[data-theme=classic] #lightbox[open] { background:#121213 }
 #lightbox.gallery-expanded[open] { max-width:none; height:100dvh; max-height:none; border:none }
 #lightbox .light-toolbar, #lightbox .light-nav, #file-actions, #image-tools, #video-links:not([hidden]) {
   display:flex; align-items:center; gap:4px; flex-wrap:nowrap

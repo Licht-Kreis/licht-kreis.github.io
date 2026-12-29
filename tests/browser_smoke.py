@@ -37,7 +37,7 @@ def check(page, url):
     page.wait_for_selector(".transmissions")
     assert page.locator(".shortcut").count() == 4
     trigger = page.locator(".appearance-trigger")
-    for theme in ("fluent", "metro", "classic"):
+    for theme in ("fluent", "metro"):
         for effect in ("turnstile", "slide"):
             trigger.click()
             for option in (theme, effect):

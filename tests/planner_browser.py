@@ -63,7 +63,7 @@ def check(page, base, root):
     page.wait_for_selector("#planner", state="hidden")
     for lang in ("es-419", "ja", "de", "en"):
         page.select_option(".lang-switch", lang)
-        for theme in ("classic", "fluent", "metro"):
+        for theme in ("fluent", "metro"):
             page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
             page.click("#calendar")
             page.wait_for_selector(".plan-event")
@@ -102,7 +102,7 @@ def check(page, base, root):
     assert page.inner_text("#plan-heading") == "Redeem codes"
     assert "plan." not in page.inner_text("#planner")
     assert not errors, errors
-    print("Planner interactions, calendar download, clipboard, persistence, retry and 120 layout checks OK")
+    print("Planner interactions, calendar download, clipboard, persistence, retry and 80 layout checks OK")
 
 
 def main():

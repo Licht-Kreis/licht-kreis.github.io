@@ -113,7 +113,7 @@ def exercise(browser, base, clip):
     cards.nth(4).locator(".inline-play").click()
     cards.nth(4).locator(".inline-error").wait_for()
     assert not v.count()
-    for theme in ('metro', 'classic', 'fluent'):
+    for theme in ('metro', 'fluent'):
         page.evaluate("theme => document.documentElement.dataset.theme=theme", theme)
         for width in [320,390,768,1440]:
             page.set_viewport_size({"width":width, "height":850})
@@ -131,7 +131,7 @@ def exercise(browser, base, clip):
         page.select_option(".lang-switch",lang)
         assert 'inline.' not in page.locator("body").inner_text()
     assert not failures, failures
-    print("Manual playback, 15s rotation, teardown, CSP, 12 layouts, square view and translations OK")
+    print("Manual playback, 15s rotation, teardown, CSP, 8 layouts, square view and translations OK")
 
 
 def main():

@@ -114,7 +114,6 @@
 .plan-empty { padding: 30px 18px; text-align: center; color: var(--muted) }
 [data-theme=metro] #planner { --plan-panel: #093346; --radius: 0; background: #051a25 }
 [data-theme=metro] #planner h2 { font-weight: 300 }
-[data-theme=classic] #planner { --radius: 2px }
 @media(max-width: 800px) {
   .plan-layout { grid-template-columns: minmax(0, 1fr); gap: 14px }
   .plan-side { padding: 12px }
@@ -186,7 +185,6 @@
 #planner .plan-code .plan-actions > * { flex:auto }
 [data-theme=metro] #planner { background:#061b27 }
 [data-theme=metro] #planner :is(.plan-code,.plan-event) { background:#093045 }
-[data-theme=classic] #planner { background:#101116 }
 @media(max-width:800px) {
   #planner .plan-layout { grid-template-columns:minmax(0,1fr) }
   #planner .plan-event { gap:11px; padding:12px }

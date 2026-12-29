@@ -59,7 +59,7 @@ def check(page, base):
     for lang in ("es-419", "ja", "de", "en"):
         page.select_option(".lang-switch", lang)
         assert not re.search(r"\b(?:bn|hlth|plan|arch)\.", page.inner_text("body"))
-        for theme in ("classic", "fluent", "metro"):
+        for theme in ("fluent", "metro"):
             page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
             for w in (320, 375, 768, 1152, 1600):
                 page.set_viewport_size(dict(width=w, height=860))
@@ -70,7 +70,7 @@ def check(page, base):
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     page.wait_for_selector(".board-empty")
     assert not errors, errors
-    print("Banner interactions, clock rollover, legacy translation fallback, deep links and 60 layouts OK")
+    print("Banner interactions, clock rollover, legacy translation fallback, deep links and 40 layouts OK")
 
 
 def main():
