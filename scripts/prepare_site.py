@@ -5,12 +5,19 @@ import shutil
 import sys
 from pathlib import Path
 
+if __package__:
+    from .banner_scope import enrich_schedule
+else:
+    from banner_scope import enrich_schedule
+
 
 def link_announcements(archive: Path, snapshot: dict) -> None:
     """Only create internal links for posts present in this exact deployment."""
     lookup = {}
+    all_posts = []
     history = {}
     def index(posts, month):
+        all_posts.extend(posts)
         for p in posts:
             tid = str(p.get("tweet_id", ""))
             if tid.isdigit():
@@ -39,7 +46,9 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
         if not file.exists():
             continue
         data = json.loads(file.read_text(encoding="utf8"))
-        for key in ("events", "codes", "banners"):
+        if "banners" in data:
+            enrich_schedule(data, all_posts, lookup)
+        for key in ("events", "codes"):
             for row in data.get(key, []):
                 match = re.search(r"^https://(?:x|twitter)\.com/\w+/status/(\d+)", row.get("post") or row.get("url", ""))
                 if match and match[1] in lookup:
@@ -50,7 +59,7 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
 # Only publish known site assets, even when extra files exist in public folders.
 PUBLIC = re.compile(
     r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
-    r"|ui/(?:appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
+    r"|ui/(?:card-motion\.js|appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
     r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
     r"|archive/(?:index\.html|(?:reader|planner|viewer|inbox)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
     r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"

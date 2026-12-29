@@ -517,8 +517,13 @@ function syncUrlState() {
   if (unreadOnly) params.set('unread', '1');
   if ($('sort').value !== 'new') params.set('sort', $('sort').value);
   if ($('view').value !== 'masonry') params.set('view', $('view').value);
-  const tid = new URLSearchParams(location.search).get('post');
-  if (/^\d{1,22}$/.test(tid)) params.set('post', tid);
+  const current = new URLSearchParams(location.search);
+  const tid = current.get('post');
+  if (/^\d{1,22}$/.test(tid)) {
+    params.set('post', tid);
+    const month = current.get('month');
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) params.set('month', month);
+  }
   const qs = params.toString();
   const next = qs ? `${location.pathname}?${qs}` : location.pathname;
   history.replaceState(null, '', next + location.hash);
@@ -963,7 +968,7 @@ function openDetails(post, triggerEl = null) {
 
 const inlineMedia = createInlineGallery();
 const inbox = createInbox();
-installCardTilt();
+installCardTilt($('gallery'), '.card');
 
 function createCard(post) {
   const cardEl = el('article', '', 'card');
@@ -1175,9 +1180,13 @@ async function openArchivePost(id, trigger = null, onMissing = null) {
   try {
     let post = posts.find(p => String(p.tweet_id) === id);
     if (!post) {
-      const index = await fetch('post-index.json', {cache:'no-cache'});
-      if (!index.ok) throw Error('Index unavailable');
-      const month = (await index.json())[id];
+      const params = new URLSearchParams(location.search);
+      let month = params.get('post') === id ? params.get('month') : null;
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        const index = await fetch('post-index.json', {cache:'no-cache'});
+        if (!index.ok) throw Error('Index unavailable');
+        month = (await index.json())[id];
+      }
       if (!/^\d{4}-\d{2}$/.test(month)) throw Error('Missing record');
       const res = await fetch('history/' + month + '.json', {cache:'no-cache'});
       if (!res.ok) throw Error('History unavailable');
@@ -1657,6 +1666,7 @@ $('detail').addEventListener('close', () => {
   const url = new URL(location.href);
   if (url.searchParams.has('post')) {
     url.searchParams.delete('post');
+    url.searchParams.delete('month');
     history.replaceState(null, '', url);
   }
   $('content').replaceChildren();

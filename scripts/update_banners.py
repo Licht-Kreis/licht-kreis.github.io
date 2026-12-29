@@ -8,12 +8,14 @@ from pathlib import Path
 import re
 
 if __package__:
+    from .banner_scope import enrich_schedule
     from .equipment import announcements, paired
-    from .update_feeds import now_utc, write_json_atomic, load_existing_posts, FEEDS
+    from .update_feeds import now_utc, write_json_atomic, load_existing_posts, post_month, FEEDS
     from .update_planner import download, PROVIDER_ERRORS
 else:
+    from banner_scope import enrich_schedule
     from equipment import announcements, paired
-    from update_feeds import now_utc, write_json_atomic, load_existing_posts, FEEDS
+    from update_feeds import now_utc, write_json_atomic, load_existing_posts, post_month, FEEDS
     from update_planner import download, PROVIDER_ERRORS
 
 FILE = Path("archive/banners/schedule.json")
@@ -204,6 +206,14 @@ if __name__ == "__main__":
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     old = json.loads(FILE.read_text(encoding="utf8")) if FILE.exists() else {}
-    result = build(old, load_existing_posts()[1], now_utc(), None if args.offline else download)
+    snapshot, posts = load_existing_posts()
+    result = build(old, posts, now_utc(), None if args.offline else download)
+    # Supply links on branch-based Pages deployments too. Shards are grouped by post month.
+    months = {str(p.get("tweet_id")): "" for p in snapshot["posts"]}
+    for p in posts[len(snapshot["posts"]):]:
+        month = post_month(p)
+        if month != "unknown":
+            months.setdefault(str(p.get("tweet_id")), month)
+    enrich_schedule(result, posts, months)
     write_json_atomic(FILE, result)
     print(f"Indexed {len(result['banners'])} banners")

@@ -52,7 +52,7 @@
 .lineup { margin-bottom:8px; font-size:13px }
 .board-links { margin-top:auto; padding-top:9px; justify-content:space-between; flex-wrap:wrap; font:500 14px var(--sans); color:var(--gold) }
 .board-links a { padding:9px 0 }
-.board-links a::after { content:""; display:inline-block; width:.52em; height:.52em; border-top:1.5px solid; border-right:1.5px solid; background:linear-gradient(-45deg,transparent 43%, currentColor 45% 55%,transparent 57%); margin:0 0 .15em .42em }
+.board-links a::after, .reset-panel a::after { content:""; display:inline-block; width:.52em; height:.52em; border-top:1.5px solid; border-right:1.5px solid; background:linear-gradient(-45deg,transparent 43%, currentColor 45% 55%,transparent 57%); margin:0 0 .15em .42em }
 .boards a:hover { color:var(--white); text-decoration:underline; text-underline-offset:4px }
 .board-status { margin:32px 0 20px; display:flex; flex-wrap:wrap; gap:5px 18px; font-size:13px }
 .board-status p { flex-basis:100% }
@@ -120,8 +120,77 @@
 .name-line h3 { grid-row:2; grid-column:1 }
 .name-line button.pin { grid-column:2; grid-row:1/3; align-self:start }
 @media(max-width:400px) {
-  .boards .board-controls { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:6px }
+  .boards .board-controls { display:grid; gap:6px }
   .boards .board-controls select { padding:10px 6px }
   .boards .game-line { padding-inline:10px; gap:7px; font-size:13px }
   .boards .game-line small { font-size:11px; max-width:45% }
+}
+
+/* Regional schedules */
+#views[hidden] { display:none }
+.boards .board-controls { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); width:min(100%,610px) }
+.boards .board-controls select { width:100% }
+.boards select:disabled { opacity:.55 }
+.board { position:relative; animation-fill-mode:backwards }
+.region-note, .scope-now, .reset-note { font:14px/1.45 var(--sans); overflow-wrap:anywhere }
+.scope-now { margin-top:6px; font-weight:600 }
+.region-note { color:var(--gold); margin-top:7px }
+.region-note summary { cursor:pointer }
+.region-note strong { display:block; margin-top:10px }
+.region-note div { color:var(--muted) }
+.board-links { justify-content:flex-start; gap:6px 16px; overflow-wrap:anywhere }
+.board-links .in-app:first-child { padding:10px 12px; border-radius:var(--control); background:color-mix(in srgb,var(--gold) 12%,transparent) }
+.reset-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,465px),1fr)); gap:18px }
+.reset-panel, .pending-games .game-line { min-width:0; background:#181d29eb; border:1px solid var(--line); border-radius:var(--radius) }
+[data-theme=metro] :is(.reset-panel,.pending-games .game-line) { background:#06283a; border:0; border-radius:0 }
+[data-theme=classic] :is(.reset-panel,.pending-games .game-line) { background:#101116df; border-radius:2px }
+.reset-panel { overflow:hidden; animation:board-in .3s backwards }
+.reset-panel .game-line { font-size:17px; padding:17px 20px; background:color-mix(in srgb,var(--gold) 8%,transparent); flex-wrap:wrap }
+.reset-panel a { color:var(--gold); margin-left:auto; font-size:14px }
+.reset-block { margin:0 20px; border-top:1px solid var(--line); padding:18px 0 }
+.reset-block h3 { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; font:600 17px var(--sans); gap:6px 10px }
+.reset-block small { color:var(--gold); font:500 14px var(--mono) }
+.reset-time { margin-top:10px; color:var(--muted); display:grid; align-items:baseline; gap:4px 12px; grid-template-columns:minmax(0,1fr) auto minmax(116px,auto); font:14px var(--sans) }
+.reset-time strong { font:500 15px var(--mono); color:var(--white); text-align:right; font-variant-numeric:tabular-nums }
+.reset-time:first-of-type strong { color:#86e3be }
+.reset-note { color:var(--muted); padding:15px 0 0 }
+.pending-games { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:10px }
+#results { padding-bottom:26px }
+.boards .group-title { overflow-wrap:anywhere }
+.boards .group-title::before { flex:none }
+@media(max-width:740px) {
+  .boards .board-controls { grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; gap:7px }
+  #game { grid-column:1/-1 }
+  #kinds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+  #kinds button { flex-direction:column; height:100%; min-width:0; white-space:normal; overflow-wrap:anywhere }
+  .boards .board-bar { gap:10px }
+  .reset-panel .game-line { padding:12px }
+  .reset-block { margin:0 12px }
+}
+.reset-panel { container-type:inline-size }
+@container (max-width:510px) {
+  .reset-time { grid-template-columns:1fr auto }
+  .reset-time time { grid-row:2; grid-column:1/-1; font-size:13px }
+}
+.arrival-tag { font:600 12px var(--sans); color:#0e202b; padding:3px 6px; background:var(--gold); border-radius:var(--control); text-transform:uppercase }
+.arrival .game-line { flex-wrap:wrap }
+@media(prefers-reduced-motion:no-preference) {
+  html:not([data-still=true])[data-theme=metro] .board.tilting {
+    transform:perspective(940px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)); transition:transform 90ms ease-out; z-index:2
+  }
+  html:not([data-still=true])[data-theme=fluent] .board.tilting {
+    transform:perspective(1200px) translateY(-4px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.012);
+    transition:transform 140ms ease-out,box-shadow .24s; box-shadow:0 12px 27px #0006; z-index:2
+  }
+  html:not([data-still=true]) .boards :is(#kinds,.pin) svg { transition:transform .2s ease-out }
+  html:not([data-still=true]) .boards button:hover svg { transform:translateY(-2px) scale(1.09) }
+  html:not([data-still=true]) .boards button:active svg { transform:scale(.84) }
+  html:not([data-still=true])[data-theme=metro] .arrival-tag { animation:tag-flip .45s .2s backwards }
+  html:not([data-still=true])[data-theme=fluent] .arrival-tag { animation:tag-glow .8s .2s backwards }
+}
+@keyframes tag-flip { from { transform:perspective(90px) rotateY(-90deg) } }
+@keyframes tag-glow { from { opacity:0; transform:translateY(4px) } 55% { box-shadow:0 0 16px var(--gold) } }
+[data-still=true] .boards :is(.board,.reset-panel,.cover img) { animation:none; transition:none; transform:none }
+@media(prefers-reduced-motion:reduce) {
+  .boards :is(.board,.reset-panel,.cover img) { animation:none; transition:none; transform:none }
 }
