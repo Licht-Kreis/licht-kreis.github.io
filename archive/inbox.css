@@ -1,0 +1,112 @@
+/* Archive inbox */
+#inbox, #pending-feed { padding:8px 12px; font:600 14px var(--sans) }
+#inbox strong { font:600 13px var(--sans); background:#ffffff16; padding:2px 7px; border-radius:var(--control) }
+#inbox.has-new, #pending-feed { color:var(--gold); border-color:currentColor }
+#inbox.has-new strong { background:var(--gold); color:#0a161c }
+#inbox-dialog {
+  --rule:#ffffff21;
+  --tint:color-mix(in srgb,var(--gold) 11%,transparent);
+  width:min(1040px,96vw); height:min(720px,92dvh); max-height:96dvh;
+  padding:0; overflow:hidden; color:#f4f7fb
+}
+#inbox-dialog[open] { display:flex; flex-direction:column }
+.mail-head, .mail-tools, .mail-meta, .mail-row, #inbox-title, .mail-flag { display:flex; align-items:center }
+.mail-head { justify-content:space-between; padding:20px 26px; border-bottom:1px solid var(--rule); gap:12px }
+#inbox-title { font:640 30px/1.2 var(--sans); margin:0; letter-spacing:-.03em }
+[data-theme=metro] #inbox-title { font-weight:300; font-size:36px }
+#inbox-since { font-size:14px; margin:6px 0 0; color:var(--muted) }
+#inbox-close { flex:none }
+.mail-columns { display:grid; grid-template-columns: minmax(220px,30%) minmax(0,1fr); flex:1; min-height:0 }
+#inbox-feeds, #inbox-list { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#ffffff38 transparent }
+#inbox-feeds { display:block; margin:0; padding:12px; background:#0002; border-right:1px solid var(--rule) }
+#inbox-feeds img { margin:0; flex:none; width:27px; height:27px }
+#inbox-feeds svg { width:27px }
+#inbox-feeds button {
+  width:100%; display:flex; justify-content:start; padding:11px 9px; font-size:14px; text-align:left; gap:9px; line-height:1.35;
+  border-color:transparent; margin:2px 0; box-shadow:none
+}
+#inbox-feeds button span { flex:1; min-width:0; overflow-wrap:anywhere }
+#inbox-feeds small { font:13px var(--mono); color:#cad4dc }
+#inbox-feeds b { color:var(--gold); font-size:13px }
+#inbox-feeds button[aria-pressed=false], #inbox-dialog .mail-open { background:none }
+#inbox-feeds button:hover, #inbox-dialog .mail-row:hover { background-color:#ffffff09 }
+#inbox-feeds button[aria-pressed=true], #inbox-dialog .mail-tools button[aria-pressed=true] {
+  background:var(--tint); color:var(--gold); border-color:transparent; box-shadow:inset 3px 0 currentColor
+}
+.mail-main { display:flex; flex-direction:column; min-height:0; min-width:0 }
+.mail-tools { padding:12px 18px; border-bottom:1px solid var(--rule); gap:8px; flex-wrap:wrap }
+#inbox-dialog .mail-tools button { min-height:39px; font-size:14px; padding:6px 10px }
+#inbox-dialog .mail-tools button[aria-pressed=true] { box-shadow:inset 0 -2px currentColor }
+#inbox-seen { margin-left:auto; color:var(--muted); border-color:transparent; background:transparent }
+#inbox-dialog button:focus-visible { outline:2px solid var(--gold); outline-offset:-3px }
+#inbox-list { flex:1; min-height:0 }
+.mail-row { border-bottom:1px solid var(--rule); padding:0 16px 0 0 }
+#inbox-dialog .mail-open {
+  padding:16px 20px; display:block; text-align:start; border:0; min-width:0; flex:1;
+  color:inherit; box-shadow:none; white-space:normal; font:400 15px/1.5 var(--sans)
+}
+.mail-meta { gap:5px 10px; flex-wrap:wrap; margin-bottom:5px }
+.mail-meta strong { font-weight:650; font-size:14px }
+.mail-meta time { color:var(--muted); font-size:12px; margin-left:auto }
+.mail-snippet { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; color:#d6dce2 }
+.mail-flag { gap:4px; color:var(--gold); font:600 12px var(--sans) }
+#inbox-dialog .mail-mark { color:var(--muted); width:38px; height:38px; padding:0; flex:none }
+#inbox-dialog .mail-mark:hover { color:var(--gold); border-color:currentColor }
+#inbox-dialog .mail-more { display:flex; margin:18px auto }
+.mail-empty { display:grid; justify-items:center; align-content:center; gap:14px; height:100%; color:var(--muted); font-size:18px }
+.mail-empty svg { width:44px; height:44px; color:var(--gold) }
+#inbox-error { margin:0; padding:10px 18px; color:var(--gold); background:var(--tint) }
+@media(max-width:760px) {
+  .mail-columns { display:flex; flex-direction:column }
+  .mail-main { flex:1 }
+  .mail-head { padding:14px }
+  #inbox-dialog #inbox-title { font-size:26px }
+  #inbox-since { font-size:12px; line-height:1.5 }
+  #inbox-close { padding:10px }
+  #inbox-close span { display:none }
+  #inbox-feeds { display:flex; flex-wrap:nowrap; padding:6px; gap:6px; border:0; flex:none }
+  #inbox-feeds button { width:auto; white-space:nowrap; padding:7px 10px; flex:none }
+  .mail-tools { padding:8px; gap:6px }
+  #inbox-dialog .mail-tools button { font-size:13px; padding:6px 8px }
+  #inbox-seen { margin-left:0 }
+  #inbox-dialog .mail-open { padding:12px; font-size:14px }
+  .mail-meta time { width:100%; font-size:11px }
+  .mail-row { padding-right:10px }
+}
+@media(max-height:480px) {
+  #inbox-dialog { height:98dvh }
+  .mail-head { padding:4px 12px }
+  #inbox-dialog #inbox-title { font-size:20px }
+  #inbox-since { display:none }
+  #inbox-feeds, .mail-tools { padding:3px }
+  #inbox-dialog .mail-tools button { min-height:30px }
+}
+
+/* Arrival marks are persistent. The glint runs once per card mount. */
+#gallery .is-new .read-state { color:#122124; background:var(--gold); font-weight:600; border-color:transparent }
+#gallery .is-new .media-summary { color:#122124; font-weight:600 }
+#gallery .is-new .card-heading { overflow:hidden }
+#gallery .is-new .card-heading::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg,transparent 33%,#ffffff95 50%,transparent 67%); transform:translateX(-100%)
+}
+[data-theme=metro] #gallery .is-new .read-state .ui-icon { animation:arrival-tile .65s .12s ease-out both }
+[data-theme=metro] #gallery .is-new .card-heading::after { animation:arrival-line .75s .1s ease-out }
+[data-theme=fluent] #gallery .is-new .card-heading::after { animation:arrival-line 1.25s .1s ease-in-out }
+[data-theme=fluent] #gallery .is-new .read-state .ui-icon { animation:arrival-bloom .8s .12s ease-out both }
+@keyframes arrival-tile { from { transform:perspective(90px) translateX(-14px) rotateY(90deg) } }
+@keyframes arrival-line { to { transform:translateX(100%) } }
+@keyframes arrival-bloom { 0% { transform:scale(.2) rotate(-32deg) } 55% { transform:scale(1.22) rotate(12deg) } }
+/* Only pointer-driven cards use 3D transforms. Touch taps stay in place. */
+html[data-theme=metro] #gallery .card.tilting {
+  transform:perspective(940px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition:transform 90ms ease-out; z-index:2
+}
+html[data-theme=fluent] #gallery .card.tilting {
+  transform:perspective(1200px) translateY(-4px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.012);
+  transition:transform 140ms ease-out,box-shadow .24s; box-shadow:0 12px 27px #0006; z-index:2
+}
+html[data-still=true] #gallery .card:is(:hover,:focus-within), html[data-still=true] #gallery .card:hover .media img { transform:none }
+@media (prefers-reduced-motion:reduce) {
+  #gallery .card:is(:hover,:focus-within), #gallery .card:hover .media img { transform:none }
+}

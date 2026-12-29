@@ -1,4 +1,5 @@
 """Offline policy, feed, and publishing regression checks."""
+import json
 import re
 import tempfile
 import unittest
@@ -25,6 +26,21 @@ class PublicSiteTests(unittest.TestCase):
                 self.skipTest("Symlinks unavailable")
             with self.assertRaises(ValueError):
                 copy_public(source, root)
+
+    def test_inbox_history_index(self):
+        with tempfile.TemporaryDirectory() as path:
+            prepare(Path(path))
+            root = Path(path) / "archive"
+            source = json.loads((root / "feeds.json").read_text(encoding="utf8"))
+            index = json.loads((root / "inbox-index.json").read_text(encoding="utf8"))
+            self.assertEqual(index["updated"], source["updated"])
+            for month in source["archive_months"]:
+                rows = index["history"][month["path"]]
+                posts = json.loads((root / month["path"]).read_text(encoding="utf8"))["posts"]
+                self.assertEqual([r[0] for r in rows], [p["id"] for p in posts])
+                self.assertTrue(all(len(row) == 4 and len(row[3]) <= 110 for row in rows))
+            for asset in ("inbox.js", "inbox.css"):
+                self.assertTrue((root / asset).is_file())
 
     def test_page_policies(self):
         for name in ("index.html", "archive/index.html", "archive/banners/index.html"):

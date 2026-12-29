@@ -9,6 +9,7 @@ from pathlib import Path
 def link_announcements(archive: Path, snapshot: dict) -> None:
     """Only create internal links for posts present in this exact deployment."""
     lookup = {}
+    history = {}
     def index(posts, month):
         for p in posts:
             tid = str(p.get("tweet_id", ""))
@@ -17,11 +18,21 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
     index(snapshot["posts"], "")
     for entry in snapshot.get("archive_months", []):
         path = entry["path"]
-        if not re.fullmatch(r"history/[0-9]{4}-[0-9]{2}\.json", path):
+        if not re.fullmatch(r"history/(?:[0-9]{4}-[0-9]{2}|unknown)\.json", path):
             continue
-        index(json.loads((archive / path).read_text(encoding="utf8"))["posts"], entry["month"])
+        rows = json.loads((archive / path).read_text(encoding="utf8"))["posts"]
+        if entry["month"] != "unknown":
+            index(rows, entry["month"])
+        # Lightweight history references, only in the published copy. Full media,
+        # links and metrics stay in the monthly files until a reader opens a post.
+        history[path] = [
+            [p["id"], p["channel"], p.get("date"), " ".join(
+                (p.get("text") or p.get("title") or "").split())[:110]]
+            for p in rows if p.get("id") and p.get("channel")
+        ]
     def save(path, data):
         path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    save(archive / "inbox-index.json", {"updated": snapshot.get("updated"), "history": history})
     save(archive / "post-index.json", {k:v for k,v in lookup.items() if v})
     for name in ("planner.json", "banners/schedule.json"):
         file = archive / name
@@ -41,7 +52,7 @@ PUBLIC = re.compile(
     r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
     r"|ui/(?:appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
     r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
-    r"|archive/(?:index\.html|(?:reader|planner|viewer)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
+    r"|archive/(?:index\.html|(?:reader|planner|viewer|inbox)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
     r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"
     r"|banners/(?:index\.html|boards\.(?:js|css)|schedule\.json|art/[\w-][\w.-]*\.(?:png|jpe?g|webp))))"
 )

@@ -41,6 +41,15 @@ python3 -u scripts/update_feeds.py
 - Lightbox viewer with filmstrip, touch swipe, keyboard navigation, fullscreen mode, and SRI-verified lazy-loaded `hls.js` support for `.m3u8` streams.
 - **Archive health** dialog showing per-provider RSS status and enrichment counts.
 
+### Inbox
+
+Open **Inbox** alongside Favorites. The first successful archive visit establishes a baseline. On later visits, **New** shows unread posts whose IDs were absent from previous visits, even when a provider delivered an older announcement late. An in-page refresh keeps these labels for the current visit. A reload or new visit starts a new comparison. **Clear new labels** moves arrivals into the ordinary unread group for the selected feed without marking them read.
+
+- The inbox includes historical posts. The gallery's unread filter and **Mark all read** operate on loaded posts and the active gallery filters. In the inbox, the highlighted + count is new and the other count is all unread, including new arrivals.
+- Select a row to open the full post, or its check mark to mark it read directly. Opening a lightbox alone leaves the post unread. **Export / Import state JSON** includes the local visit checkpoint (`lk-inbox-v1`) and read history. These do not sync across devices automatically.
+- The visible archive checks the published feed every five minutes. Browser alerts remain optional. If you are away from the top, reading a post or playing a video, new posts can be opened in the inbox while **Show arrivals in feed** updates the gallery on demand.
+- The Pages build creates `archive/inbox-index.json` with short summaries of older posts. If it is missing or mismatched, the inbox indicates limited coverage. To preview full history locally, run `python -B scripts/prepare_site.py ../lk-preview` with an empty destination, then `python -m http.server 8000 --directory ../lk-preview`.
+
 ## Appearance and live tiles
 
 Use the palette button on any page. The default is Metro with Slide. Saved selections take precedence. Metro uses a Start layout with animated geometric panels. Classic keeps the monochrome seal and thin waves. Every theme supports both the sliding and 3D turnstile transitions. Each tile randomly changes direction without repeating its last direction. Select Pause motion to stop the backgrounds and tiles together. Reduced motion in the operating system takes precedence.
@@ -63,6 +72,7 @@ For browser checks, install Playwright and Chromium in a development environment
 python -m pip install playwright
 python -m playwright install chromium
 python -B tests/browser_smoke.py
+python -B tests/inbox_browser.py
 ```
 
 ### Theme performance
@@ -91,6 +101,8 @@ Use the play button on a video, or the arrows, left/right keys on a gallery cont
 **Autoplay previews** is off by default. It saves one local preference (`lk-autoplay`). After the gallery settles, one video at a time plays muted for up to 15 seconds. Each video in a card gets a turn before moving on. A clip plays once per viewport visit. At least 55% of the media area must be visible for automatic playback. Pause motion, system reduced motion, and the browser's data saver suspend previews. A user can always start a full video manually. Opening a dialog, hiding the tab or rebuilding the feed releases the inline player. Automatic previews leave read status unchanged.
 
 ### Media viewer
+
+Metro uses a short, directional tilt on cards and brisk viewer transitions. Fluent combines a gentler tilt with lift and longer easing. Pause motion also turns off new-post glints, tilt, icon animations and viewer transitions. The reset control is disabled at the fitted, unrotated position.
 
 - Use the thumbnail strip or the left and right arrow keys to change attachments. Swipe on a fitted image to browse, pinch or scroll to zoom, and drag to pan. Double-click an image to zoom in or fit it again.
 - The zoom level is relative to the fitted view (100%). Use + and − to adjust from 25% to 800%. Use [ and ] for quarter turns. Select the percentage or press 0 to reset rotation, zoom and position.

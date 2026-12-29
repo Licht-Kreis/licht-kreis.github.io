@@ -25,9 +25,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-font>
   <link rel="stylesheet" href="../style.css?v=perf1">
-  <link rel="stylesheet" href="reader.css?v=lens1">
+  <link rel="stylesheet" href="reader.css?v=inbox1">
   <link rel="stylesheet" href="../ui/appearance.css?v=perf1">
-  <link rel="stylesheet" href="viewer.css?v=lens1">
+  <link rel="stylesheet" href="viewer.css?v=inbox1">
+  <link rel="stylesheet" href="inbox.css?v=inbox1">
   <link rel="stylesheet" href="planner.css?v=motion2">
 </head>
 <body class="archive-page" data-title-key="meta.archive.title" data-desc-key="meta.archive.desc">
@@ -92,6 +93,8 @@
 
     <div class="feed-info">
       <p id="status" role="status"></p>
+      <button id="pending-feed" type="button" hidden></button>
+      <button id="inbox" type="button" aria-haspopup="dialog" aria-controls="inbox-dialog"></button>
       <button id="favorites" type="button" aria-haspopup="dialog"></button>
       <button type="button" id="autoplay" role="switch" aria-checked="false"></button>
     </div>
@@ -102,6 +105,25 @@
     </div>
     <div id="sentinel" aria-hidden="true"></div>
   </main>
+
+  <dialog id="inbox-dialog" aria-labelledby="inbox-title">
+    <header class="mail-head">
+      <div><h2 id="inbox-title"></h2><p id="inbox-since"></p></div>
+      <button type="button" id="inbox-close" autofocus></button>
+    </header>
+    <div class="mail-columns">
+      <nav id="inbox-feeds"></nav>
+      <div class="mail-main">
+        <div class="mail-tools">
+          <button type="button" id="inbox-new"></button>
+          <button type="button" id="inbox-unread"></button>
+          <button type="button" id="inbox-seen"></button>
+        </div>
+        <p id="inbox-error" role="status" hidden></p>
+        <div id="inbox-list"></div>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="detail" aria-labelledby="detail-title">
     <div class="detail-header">
@@ -184,10 +206,11 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="../i18n.js?v=media1" defer></script>
-  <script src="inline.js?v=lens1" defer></script>
-  <script src="viewer.js?v=lens1" defer></script>
-  <script src="post-motion.js?v=lens1" defer></script>
-  <script src="reader.js?v=lens1" defer></script>
+  <script src="inline.js?v=inbox1" defer></script>
+  <script src="viewer.js?v=inbox1" defer></script>
+  <script src="post-motion.js?v=inbox1" defer></script>
+  <script src="inbox.js?v=inbox1" defer></script>
+  <script src="reader.js?v=inbox1" defer></script>
   <script src="planner.js?v=media1" defer></script>
 </body>
 </html>

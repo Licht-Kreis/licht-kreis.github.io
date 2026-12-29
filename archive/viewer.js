@@ -200,34 +200,43 @@ function createViewer() {
   // Zoom is relative to the fitted view, including after a quarter turn.
   const pointers = new Map();
   let x=0, y=0, zoom=1, angle=0, swipe, width=0, height=0;
-  function paint() {
+  function paint(motion = "step") {
     if (!current) return;
     const node = current.node;
+    stage.dataset.motion = motion;
     const w = node.videoWidth || node.naturalWidth, h = node.videoHeight || node.naturalHeight;
     zoomText.textContent = Math.round(zoom*100) + '%';
     buttons.minus.disabled = zoom <= .25;
     buttons.plus.disabled = zoom >= 8;
-    if (!w || !h || !width || !height) return;
+    const disabled = () => {
+      buttons.reset.disabled = zoomText.disabled = !x && !y && angle%360===0 && Math.abs(zoom-1)<1e-6;
+    };
+    if (!w || !h || !width || !height) return disabled();
     const sideways = angle % 180 !== 0;
     const bw = sideways ? h : w, bh = sideways ? w : h;
     const fit = Math.min(width/bw,height/bh,1);
     const limit = (pos,delta) => Math.sign(pos) * Math.min(Math.abs(pos),Math.max(0,delta/2));
     x = limit(x, bw*fit*zoom - width);
     y = limit(y, bh*fit*zoom - height);
-    node.style.width = w*fit + 'px';
-    node.style.height = h*fit + 'px';
-    node.style.transform = 'translate(-50%,-50%) translate('+x+'px,'+y+'px) rotate('+angle+'deg) scale('+zoom+')';
+    disabled();
+    // Size the element once for the unrotated stage. Interpolate the new fit
+    // together with each quarter turn so portrait images never jump in size.
+    const base = Math.min(width/w,height/h,1);
+    node.style.width = w*base + 'px';
+    node.style.height = h*base + 'px';
+    node.style.transform = 'translate(-50%,-50%) translate('+x+'px,'+y+'px) rotate('+angle+'deg) scale('+(zoom*fit/base)+')';
     stage.classList.toggle('magnified',zoom > 1);
   }
   function measure() {
     width = stage.clientWidth;
     height = stage.clientHeight;
-    paint();
+    paint('instant');
   }
   if (window.ResizeObserver) new ResizeObserver(measure).observe(stage);
   else window.addEventListener('resize',measure);
   function reset() {
-    x=y=angle=0;
+    x=y=0;
+    angle = Math.round(angle/360)*360;
     zoom=1;
     paint();
   }
@@ -236,12 +245,12 @@ function createViewer() {
     x=y=0;
     paint();
   }
-  function scale(value, anchor={x:0,y:0}, target=anchor) {
+  function scale(value, anchor={x:0,y:0}, target=anchor, motion='step') {
     const next = Math.min(8,Math.max(.25,value));
     x = target.x - (anchor.x-x)*next/zoom;
     y = target.y - (anchor.y-y)*next/zoom;
     zoom = next;
-    paint();
+    paint(motion);
   }
   function point(e) {
     const rect = stage.getBoundingClientRect();
@@ -255,7 +264,8 @@ function createViewer() {
     if (!current) return;
     e.preventDefault();
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
-    scale(zoom*Math.exp(-Math.max(-180,Math.min(180,delta))*.0025),point(e));
+    const anchor = point(e);
+    scale(zoom*Math.exp(-Math.max(-180,Math.min(180,delta))*.0025),anchor,anchor,'wheel');
   },{passive:false});
   stage.ondblclick = e => {
     if (current && !current.video) scale(zoom > 1 ? 1 : 2,point(e));
@@ -278,7 +288,7 @@ function createViewer() {
     pointers.set(e.pointerId,point(e));
     if (current?.video && zoom <= 1 && pointers.size === 1) return;
     const after = midpoint();
-    scale(before.d ? zoom*after.d/before.d : zoom,before,after);
+    scale(before.d ? zoom*after.d/before.d : zoom,before,after,'drag');
   };
   stage.onpointerup = e => {
     if (!pointers.delete(e.pointerId) || !swipe) return;
@@ -296,6 +306,22 @@ function createViewer() {
     const name = commands[e.key];
     if (name) { e.preventDefault(); buttons[name].click(); }
   });
+
+  // Separate hover feedback from activation, including keyboard activation.
+  box.addEventListener('click',e=>{
+    const btn = e.target.closest('button');
+    const glyph = btn?.querySelector('.ui-icon');
+    if (!glyph?.animate || btn.disabled || reducedMotion()) return;
+    const metro = document.documentElement.dataset.theme === 'metro';
+    const dir = btn.id === 'media-left' ? -1 : btn.id === 'media-right' ? 1 : 0;
+    const accent = dir ? 'rotate('+dir*80+'deg)' :
+      btn.id==='media-download' ? 'translateY(4px)' :
+      btn.id==='media-heart' ? 'scale(1.36)' :
+      metro ? 'perspective(80px) rotateX(38deg)' : 'translateY(-2px) scale(1.18)';
+    glyph.getAnimations().filter(a=>a.id==='activate').forEach(a=>a.cancel());
+    glyph.animate([{transform:'scale(.78)'},{transform:accent},{transform:'none'}],
+      {id:'activate',duration:metro?225:350,easing:'cubic-bezier(.2,.7,.3,1)'});
+  },true);
 
   function add(parent,id,handler) {
     const btn = button('',handler);
@@ -341,6 +367,7 @@ function createViewer() {
     $('video-links').hidden = !$('video-links').children.length;
     for (const id of ['copy','link','download']) buttons[id].disabled = false;
     label();
+    angle = 0;
     reset();
     measure();
     function loaded() {

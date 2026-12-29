@@ -143,6 +143,7 @@ const notifySeen = loadSet(SEEN_KEY);
 let notifyTimer = null;
 let toastTimer = null;
 let lastPollAt = 0;
+let polling = false;
 
 function persistSeen() {
   try {
@@ -284,21 +285,38 @@ function handleNewPostsCheck(incoming, data, { fromPoll = false } = {}) {
 }
 
 async function checkForNewPosts() {
-  if (!notifyEnabled) return;
+  if (refreshing || polling || (!notifyEnabled && document.hidden)) return;
+  polling = true;
+  const previous = snapshot;
   lastPollAt = Date.now();
   try {
     const res = await fetch(`feeds.json?${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
-    handleNewPostsCheck(data.posts || [], data, { fromPoll: true });
+    if (!data.posts?.length || refreshing || previous !== snapshot) return;
+    handleNewPostsCheck(data.posts, data, { fromPoll: true });
+    // A background alert must not advance the reader's visit checkpoint.
+    if (document.hidden) { lastPollAt = 0; return; }
+    if (data.updated && data.updated === snapshot.updated && inbox.indexed()) return;
+    const visible = new Set(posts.map(p=>p.id));
+    const arrivals = data.posts.some(p=>!visible.has(p.id));
+    if (arrivals && !loadedMonths.size && scrollY < 32 && !document.querySelector('dialog[open],.card video')
+        && !$('gallery').contains(document.activeElement)) {
+      applySnapshot(data);
+    } else {
+      inbox.receive(data);
+      if (arrivals) {
+        $('pending-feed').hidden = false;
+        decorate($('pending-feed'),'refresh',inbox.load());
+      }
+    }
   } catch {
     /* ignore transient polling failures */
-  }
+  } finally { polling = false; }
 }
 
 function startNotifyPolling() {
   stopNotifyPolling();
-  if (!notifyEnabled) return;
   notifyTimer = setInterval(checkForNewPosts, POLL_INTERVAL_MS);
 }
 
@@ -313,7 +331,6 @@ async function toggleNotifications() {
   if (notifyEnabled) {
     notifyEnabled = false;
     try { localStorage.setItem(NOTIFY_KEY, '0'); } catch { /* ignore */ }
-    stopNotifyPolling();
     updateNotifyButton();
     showToast(tr('toast.paused'), { duration: 3500 });
     return;
@@ -896,9 +913,14 @@ function shareButton(post) {
 
 function markCardState(cardEl, post) {
   const isRead = read.has(post.id);
+  const isFresh = inbox.isNew(post.id);
+  cardEl.classList.toggle('is-new',isFresh);
   cardEl.classList.toggle('is-read', isRead);
   const badge = cardEl.querySelector('.read-state');
-  if (badge) decorate(badge, isRead ? 'read' : 'unread', tr(isRead ? 'arch.read' : 'arch.unread'));
+  if (badge) {
+    if (isFresh) decorate(badge,'fresh',inbox.label());
+    else decorate(badge, isRead ? 'read' : 'unread', tr(isRead ? 'arch.read' : 'arch.unread'));
+  }
 }
 
 function openDetails(post, triggerEl = null) {
@@ -940,6 +962,8 @@ function openDetails(post, triggerEl = null) {
 }
 
 const inlineMedia = createInlineGallery();
+const inbox = createInbox();
+installCardTilt();
 
 function createCard(post) {
   const cardEl = el('article', '', 'card');
@@ -1009,6 +1033,7 @@ function matchesKind(post) {
 }
 
 function updateCounts() {
+  inbox.update();
   const unreadByChannel = { All: 0 };
   for (const p of posts) {
     if (!read.has(p.id)) {
@@ -1169,6 +1194,16 @@ async function openArchivePost(id, trigger = null, onMissing = null) {
 }
 let initialPost = new URLSearchParams(location.search).get('post');
 
+function applySnapshot(data) {
+  const incoming = data.posts.map(preprocessPost);
+  snapshot = data;
+  loadedMonths = new Set();
+  posts = incoming;
+  $('pending-feed').hidden = true;
+  inbox.receive(data);
+  reset();
+}
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -1178,13 +1213,9 @@ async function refresh() {
     const res = await fetch(`feeds.json?${Date.now()}`);
     if (!res.ok) throw Error('Snapshot unavailable');
     const data = await res.json();
-    const incoming = data.posts.map(preprocessPost);
-    snapshot = data;
-    loadedMonths = new Set();
-    posts = incoming;
+    applySnapshot(data);
     handleNewPostsCheck(posts, snapshot, { fromPoll: false });
     lastPollAt = Date.now();
-    reset();
     restorePosition();
     if (initialPost) {
       openArchivePost(initialPost);
@@ -1321,6 +1352,7 @@ function exportState() {
     version: 1,
     exported: new Date().toISOString(),
     favorites: viewer.list(),
+    inbox: inbox.state(),
     saved: [...saved],
     read: [...read],
     activity,
@@ -1348,6 +1380,7 @@ async function importState(file) {
     for (const id of data.saved) if (typeof id === 'string') saved.add(id);
     for (const id of data.read) if (typeof id === 'string') read.add(id);
     persist();
+    if (data.inbox) inbox.restore(data.inbox);
     if (data.activity && typeof data.activity === 'object') {
       activity.visits = Number(data.activity.visits) || activity.visits;
       activity.opens = Number(data.activity.opens) || activity.opens;
@@ -1595,6 +1628,7 @@ $('more').onclick = appendCards;
 $('load-history').onclick = loadNextHistoryShard;
 $('notify').onclick = toggleNotifications;
 $('refresh').onclick = refresh;
+$('pending-feed').onclick = refresh;
 
 $('health').onclick = renderHealth;
 $('health-close').onclick = () => closeDialog($('health-dialog'));
@@ -1615,7 +1649,7 @@ $('light-close').onclick = () => closeDialog($('lightbox'));
 $('light-prev').onclick = () => moveLightbox(-1);
 $('light-next').onclick = () => moveLightbox(1);
 
-for (const id of ['detail', 'lightbox', 'planner', 'health-dialog', 'activity-dialog', 'share-dialog']) {
+for (const id of ['inbox-dialog', 'detail', 'lightbox', 'planner', 'health-dialog', 'activity-dialog', 'share-dialog']) {
   wireDialog($(id));
 }
 
@@ -1693,6 +1727,7 @@ document.addEventListener('keydown', (e) => {
 
 function refreshStaticLabels() {
   inlineMedia.label();
+  decorate($('pending-feed'),'refresh',inbox.load());
   $('banners').querySelector('span').textContent = tr('bn.short');
   for (const [id, glyph, key] of [
     ['saved', 'saved', 'arch.saved'],
@@ -1746,9 +1781,9 @@ document.addEventListener('lk:langchange', refreshStaticLabels);
 refreshStaticLabels();
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && notifyEnabled && Date.now() - lastPollAt > 2 * 60 * 1000) {
+  if (!document.hidden && Date.now() - lastPollAt > 2 * 60 * 1000) {
     checkForNewPosts();
   }
 });
-if (notifyEnabled) startNotifyPolling();
+startNotifyPolling();
 refresh();

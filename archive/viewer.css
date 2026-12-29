@@ -101,3 +101,20 @@ html:is([data-theme=metro],[data-theme=fluent]) #detail[open] { animation:none }
 .post-fragment { position:absolute; box-sizing:border-box }
 .post-fragment .detail-header > div { min-width:0 }
 [data-theme=metro] #lightbox button:not(.film-thumb) { border-radius:0 }
+
+/* Short tracking for direct gestures, longer easing for discrete changes. */
+#light-stage { --step:200ms ease-out; --track:44ms linear; --wheel:100ms ease-out }
+[data-theme=metro] #light-stage { --step:210ms cubic-bezier(.08,.7,.22,1); --track:38ms linear; --wheel:85ms ease-out }
+[data-theme=fluent] #light-stage { --step:340ms cubic-bezier(.16,.82,.22,1); --track:55ms ease-out; --wheel:125ms ease-out }
+#light-stage[data-motion=step] :is(img,video) { transition:transform var(--step) }
+#light-stage[data-motion=drag] :is(img,video) { transition:transform var(--track) }
+#light-stage[data-motion=wheel] :is(img,video) { transition:transform var(--wheel) }
+#light-stage[data-motion=instant] :is(img,video), #light-stage video:fullscreen { transition:none }
+#lightbox #zoom-value:disabled { opacity:.86; background:transparent }
+#lightbox #media-reset:disabled { opacity:.27; color:#c1c7d0 }
+#lightbox button .ui-icon { transition:transform .16s ease-out }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  html:not([data-still=true]) #lightbox button:enabled:hover .ui-icon { transform:scale(1.12) }
+  html[data-theme=metro]:not([data-still=true]) #lightbox button:enabled:hover .ui-icon { transform:perspective(60px) rotateY(-20deg) scale(1.13) }
+  html[data-theme=fluent]:not([data-still=true]) #lightbox button:enabled:hover .ui-icon { transform:translateY(-2px) scale(1.1) }
+}
