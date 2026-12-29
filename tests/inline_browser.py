@@ -30,7 +30,7 @@ def exercise(browser, base, clip):
             assert not r.request.headers.get("referer")
             if "error" in url:
                 return r.fulfill(status=403)
-            return r.fulfill(path=clip, content_type="video/" + ext[1:])
+            return r.fulfill(path=clip, headers={"Access-Control-Allow-Origin":"*"}, content_type="video/" + ext[1:])
         if r.request.resource_type == "image":
             return r.fulfill(path="branding/og-preview.jpg")
         return r.abort()
@@ -46,6 +46,18 @@ def exercise(browser, base, clip):
     assert not cards.nth(2).locator(".inline-play").is_visible()
     assert cards.nth(3).locator(".inline-media").count() == 0
     assert not requests and page.locator("#autoplay").get_attribute("aria-checked") == "false"
+    page.context.grant_permissions(["clipboard-read","clipboard-write"])
+    a.locator(".tile-face:visible img").click()
+    page.click("#light-next")
+    until(page, "document.querySelector('#light-stage video')?.videoWidth === 320")
+    assert page.inner_text('#file-dim') == '320 × 180'
+    assert page.get_attribute('#media-copy','title') == 'Copy video frame'
+    page.click('#media-copy')
+    until(page, "!document.querySelector('#media-copy').disabled")
+    assert page.inner_text('#light-feedback') == 'Copied'
+    assert page.evaluate("async()=> (await navigator.clipboard.read())[0].types.includes('image/png')")
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#lightbox',state='hidden')
     a.locator(".inline-fit").click()
     a.locator(".inline-next").click()
     a.locator(".inline-next").press("ArrowLeft")

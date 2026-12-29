@@ -210,7 +210,9 @@ function createInlineGallery() {
       const isVideo = item.type === 'video';
       if (isVideo) videos.push(index);
       counts[item.type === 'video-thumbnail' ? 'still' : item.type]++;
-      const face = el('span', '', 'tile-face');
+      const face = isVideo ? el('span') : button('', () => openLightbox(items, index, post));
+      face.className = 'tile-face';
+      if (!isVideo) face.setAttribute('aria-label', tr('dlg.openMedia', {type:tr('dlg.typeImage'), index:index+1}));
       face.hidden = index !== 0;
       const url = isVideo ? item.poster : item.url;
       if (url) {
@@ -242,11 +244,13 @@ function createInlineGallery() {
       wrap.addEventListener('keydown', e => {
         if (e.target.closest('video') || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
         e.preventDefault();
+        const follow = e.target.closest('.tile-face,.inline-fit,.inline-play');
         move(e.key === 'ArrowRight' ? 1 : -1);
+        if (follow) (state.play.hidden ? tile.children[state.index] : state.play).focus({preventScroll:true});
       });
       let touch;
       wrap.addEventListener('touchstart', e => {
-        touch = e.touches.length === 1 && !e.target.closest('video,button') ? e.touches[0] : null;
+        touch = e.touches.length === 1 && !e.target.closest('video,.inline-control') ? e.touches[0] : null;
       }, {passive:true});
       wrap.addEventListener('touchend', e => {
         if (!touch) return;

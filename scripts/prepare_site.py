@@ -41,7 +41,7 @@ PUBLIC = re.compile(
     r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
     r"|ui/(?:appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
     r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
-    r"|archive/(?:index\.html|(?:reader|planner)\.(?:css|js)|inline\.js|(?:feeds|planner)\.json"
+    r"|archive/(?:index\.html|(?:reader|planner|viewer)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
     r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"
     r"|banners/(?:index\.html|boards\.(?:js|css)|schedule\.json|art/[\w-][\w.-]*\.(?:png|jpe?g|webp))))"
 )

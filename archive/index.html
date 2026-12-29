@@ -2,7 +2,7 @@
 <html lang="en" data-theme="metro">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://pbs.twimg.com https://nitter.netbub.com https://xitter.cf; connect-src 'self' https://video.twimg.com https://nitter.netbub.com https://xitter.cf; media-src blob: https://video.twimg.com https://nitter.netbub.com https://xitter.cf; worker-src blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://pbs.twimg.com https://nitter.netbub.com https://xitter.cf; connect-src 'self' https://pbs.twimg.com https://video.twimg.com https://nitter.netbub.com https://xitter.cf; media-src blob: https://video.twimg.com https://nitter.netbub.com https://xitter.cf; worker-src blob:">
   <style>@view-transition { navigation: auto }</style>
   <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,8 +25,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-font>
   <link rel="stylesheet" href="../style.css?v=perf1">
-  <link rel="stylesheet" href="reader.css?v=media1">
+  <link rel="stylesheet" href="reader.css?v=lens1">
   <link rel="stylesheet" href="../ui/appearance.css?v=perf1">
+  <link rel="stylesheet" href="viewer.css?v=lens1">
   <link rel="stylesheet" href="planner.css?v=motion2">
 </head>
 <body class="archive-page" data-title-key="meta.archive.title" data-desc-key="meta.archive.desc">
@@ -91,6 +92,7 @@
 
     <div class="feed-info">
       <p id="status" role="status"></p>
+      <button id="favorites" type="button" aria-haspopup="dialog"></button>
       <button type="button" id="autoplay" role="switch" aria-checked="false"></button>
     </div>
     <section id="gallery" aria-label="Transmissions"></section>
@@ -111,15 +113,22 @@
 
   <dialog id="lightbox" aria-label="Media viewer" data-i18n-attr="aria-label:dlg.mediaViewer">
     <div class="light-toolbar">
-      <span id="light-count" aria-live="polite"></span>
-      <button id="light-close" type="button" aria-label="Close media viewer">Close ×</button>
+      <div class="file-info">
+        <strong id="file-name" dir="auto"></strong>
+        <div><span id="light-count" aria-live="polite"></span><span id="file-dim"></span><span id="file-size"></span></div>
+      </div>
+      <div id="file-actions"></div>
+      <button id="light-close" type="button" autofocus>Close</button>
     </div>
     <div id="light-stage"></div>
-    <div id="filmstrip" aria-label="Attachment thumbnails"></div>
+    <div id="light-feedback" role="status" aria-live="polite" hidden></div>
+    <div id="video-links" hidden></div>
     <div class="light-nav">
-      <button id="light-prev" type="button" aria-label="Previous attachment">← Previous</button>
-      <button id="light-next" type="button" aria-label="Next attachment">Next →</button>
+      <button id="light-prev" type="button">Previous</button>
+      <div id="image-tools"></div>
+      <button id="light-next" type="button">Next</button>
     </div>
+    <div id="filmstrip" aria-label="Attachment thumbnails"></div>
   </dialog>
 
   <dialog id="health-dialog" aria-labelledby="health-title">
@@ -175,8 +184,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="../i18n.js?v=media1" defer></script>
-  <script src="inline.js?v=media1" defer></script>
-  <script src="reader.js?v=media1" defer></script>
+  <script src="inline.js?v=lens1" defer></script>
+  <script src="viewer.js?v=lens1" defer></script>
+  <script src="post-motion.js?v=lens1" defer></script>
+  <script src="reader.js?v=lens1" defer></script>
   <script src="planner.js?v=media1" defer></script>
 </body>
 </html>

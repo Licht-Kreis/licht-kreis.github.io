@@ -86,14 +86,23 @@ Use identical feed snapshots for a comparison. The script reports medians from t
 
 ### Inline media
 
-Use the play button on a video, or the arrows, left/right keys on a gallery control, or a horizontal swipe on a poster to change attachments. The corner control fits a cropped image inside its card. Open the text of a card for the full post, lightbox, and filmstrip. A video still means only a thumbnail is available.
+Use the play button on a video, or the arrows, left/right keys on a gallery control, or a horizontal swipe on a poster to change attachments. The corner control fits a cropped image inside its card. Select an image to open that attachment directly in the lightbox. Select the text to read the full post. Only opening the full post marks it as read. A video still means only a thumbnail is available.
 
 **Autoplay previews** is off by default. It saves one local preference (`lk-autoplay`). After the gallery settles, one video at a time plays muted for up to 15 seconds. Each video in a card gets a turn before moving on. A clip plays once per viewport visit. At least 55% of the media area must be visible for automatic playback. Pause motion, system reduced motion, and the browser's data saver suspend previews. A user can always start a full video manually. Opening a dialog, hiding the tab or rebuilding the feed releases the inline player. Automatic previews leave read status unchanged.
+
+### Media viewer
+
+- Use the thumbnail strip or the left and right arrow keys to change attachments. Swipe on a fitted image to browse, pinch or scroll to zoom, and drag to pan. Double-click an image to zoom in or fit it again.
+- The zoom level is relative to the fitted view (100%). Use + and − to adjust from 25% to 800%. Use [ and ] for quarter turns. Select the percentage or press 0 to reset rotation, zoom and position.
+- The heart saves a reference to the attachment. Open **Favorites** beside the autoplay switch to browse the collection. These references are stored locally in `lk-media-favorites` and included in archive backups. They do not save the posts or keep offline copies of files.
+- The viewer shows the filename and resolution. It requests the file size separately for direct media. Copy the URL, copy an image or video frame as PNG, or download a direct file. These actions use the original media, without view transforms. When clipboard access or cross-origin reads fail, use the source link. The viewer does not concatenate HLS streams into downloads or extract their frames.
+- Metro flips portions of the post in a staggered wave. Fluent grows the post from the direction of the selected card. Pause motion or enable reduced motion to skip these effects.
 
 The browser checks use a generated local test clip. Install FFmpeg with libvpx for the default check, or set `LK_TEST_MP4=1` to use libx264 with an H.264-capable browser.
 
 ```bash
 python -B tests/inline_browser.py
+python -B tests/viewer_browser.py
 ```
 
 ### Security and publishing

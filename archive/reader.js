@@ -566,6 +566,7 @@ function openDialog(dialog) {
   dialog.classList.remove('closing');
   dialog.showModal();
   dialog.scrollTop = 0;
+  if (dialog.id === 'detail') animatePost(dialog, false);
   document.dispatchEvent(new Event('lk:dialog'));
 }
 
@@ -573,11 +574,13 @@ function closeDialog(dialog) {
   if (!dialog.open || dialog.classList.contains('closing')) return;
   dialog.classList.add('closing');
   cleanupMedia(dialog);
-  setTimeout(() => {
+  const finish = () => {
     dialog.close();
     document.dispatchEvent(new Event('lk:dialog'));
     dialog.classList.remove('closing');
-  }, reducedMotion() ? 0 : 220);
+  };
+  if (dialog.id === "detail" && animatePost(dialog, true, finish)) return;
+  setTimeout(finish, reducedMotion() ? 0 : 220);
 }
 
 function wireDialog(dialog) {
@@ -641,7 +644,9 @@ function videoPanel(item, post) {
   });
   video.addEventListener('error', () => fail(`Playback error ${video.error?.code || ''}`));
 
-  wrap.append(video, statusEl, source, originalLink(post));
+  wrap.append(video);
+  $('video-links').append(statusEl, source);
+  if (post?.link) $('video-links').append(originalLink(post));
 
   if (document.pictureInPictureEnabled && video.requestPictureInPicture) {
     const pip = button(tr('dlg.pip'), async () => {
@@ -652,7 +657,7 @@ function videoPanel(item, post) {
         statusEl.textContent = tr('dlg.pipUnavailable');
       }
     });
-    wrap.append(decorate(pip, 'video', tr('dlg.pip')));
+    $('video-links').append(decorate(pip, 'video', tr('dlg.pip')));
   }
 
   attachSource(video, item, fail);
@@ -690,8 +695,11 @@ function attachSource(video, item, fail, ready) {
 
 /* ---------- Lightbox ---------- */
 
+const viewer = createViewer();
+
 function renderFilmstrip() {
   const strip = $('filmstrip');
+  const focused = strip.contains(document.activeElement);
   strip.replaceChildren();
   strip.hidden = lightItems.length < 2;
   for (const [i, m] of lightItems.entries()) {
@@ -708,34 +716,41 @@ function renderFilmstrip() {
   }
   const active = strip.children[lightIndex];
   if (active) {
+    if (focused) active.focus({preventScroll:true});
     strip.scrollLeft = active.offsetLeft - strip.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
   }
 }
 
 function renderLightbox() {
   const stage = $('light-stage');
+  viewer.clear();
   cleanupMedia(stage);
   stage.replaceChildren();
   const item = lightItems[lightIndex];
+  const post = viewer.collection ? item : lightPost;
   if (item.type === 'video') {
-    stage.append(videoPanel(item, lightPost));
+    stage.append(videoPanel(item, post));
   } else {
     const img = renderMediaElement(item);
     img.loading = 'eager';
     stage.append(img);
-    if (item.type === 'video-thumbnail') stage.append(originalLink(lightPost));
+    if (item.type === 'video-thumbnail' && post?.link) $('video-links').append(originalLink(post));
   }
+  viewer.show(item, post);
   $('light-count').textContent = `${lightIndex + 1} / ${lightItems.length}`;
   $('light-prev').disabled = $('light-next').disabled = lightItems.length < 2;
   renderFilmstrip();
 }
 
 function moveLightbox(delta) {
+  if (lightItems.length < 2 || $('lightbox').classList.contains('closing')) return;
   lightIndex = (lightIndex + delta + lightItems.length) % lightItems.length;
   renderLightbox();
 }
 
-function openLightbox(items, index, post) {
+function openLightbox(items, index, post, collection = false) {
+  if (!items[index] || $('lightbox').open) return;
+  viewer.collection = collection;
   lightItems = items;
   lightIndex = index;
   lightPost = post;
@@ -1305,6 +1320,7 @@ function exportState() {
   const payload = {
     version: 1,
     exported: new Date().toISOString(),
+    favorites: viewer.list(),
     saved: [...saved],
     read: [...read],
     activity,
@@ -1326,6 +1342,7 @@ async function importState(file) {
     if (!Array.isArray(data.saved) || !Array.isArray(data.read)) {
       throw Error(tr('act.invalidBackup'));
     }
+    if (Array.isArray(data.favorites)) viewer.restore(data.favorites);
     saved.clear();
     read.clear();
     for (const id of data.saved) if (typeof id === 'string') saved.add(id);
@@ -1615,11 +1632,15 @@ $('detail').addEventListener('close', () => {
 });
 
 $('lightbox').addEventListener('close', () => {
+  viewer.clear();
+  lightItems = [];
+  lightPost = null;
   cleanupMedia($('light-stage'));
   $('light-stage').replaceChildren();
   $('lightbox').classList.remove('gallery-expanded');
   decorate(fullscreenBtn, 'fullscreen', tr('dlg.fullscreen'));
   fullscreenBtn.setAttribute('aria-pressed', 'false');
+  viewer.label();
   $('filmstrip').replaceChildren();
 });
 
@@ -1631,42 +1652,18 @@ $('lightbox').addEventListener('keydown', (e) => {
   }
 });
 
-let touchStart = null;
-$('light-stage').addEventListener(
-  'touchstart',
-  (e) => {
-    if (e.target.closest('video,button,a')) return;
-    touchStart = [e.changedTouches[0].clientX, e.changedTouches[0].clientY];
-  },
-  { passive: true }
-);
-$('light-stage').addEventListener(
-  'touchend',
-  (e) => {
-    if (!touchStart) return;
-    const dx = e.changedTouches[0].clientX - touchStart[0];
-    const dy = e.changedTouches[0].clientY - touchStart[1];
-    touchStart = null;
-    if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5 && lightItems.length > 1) {
-      moveLightbox(dx < 0 ? 1 : -1);
-    }
-  },
-  { passive: true }
-);
-$('light-stage').addEventListener('touchcancel', () => {
-  touchStart = null;
-});
-
 const fullscreenBtn = decorate(
   button(tr('dlg.fullscreen'), () => {
     const dlg = $('lightbox');
     const active = dlg.classList.toggle('gallery-expanded');
     decorate(fullscreenBtn, 'fullscreen', tr(active ? 'dlg.exitFullscreen' : 'dlg.fullscreen'));
     fullscreenBtn.setAttribute('aria-pressed', String(active));
+    viewer.label();
   }),
   'fullscreen',
   tr('dlg.fullscreen')
 );
+fullscreenBtn.setAttribute('aria-pressed', 'false');
 $('light-close').before(fullscreenBtn);
 
 if ('IntersectionObserver' in window) {
@@ -1732,6 +1729,7 @@ function refreshStaticLabels() {
     });
   });
   decorate(fullscreenBtn, 'fullscreen', tr($('lightbox').classList.contains('gallery-expanded') ? 'dlg.exitFullscreen' : 'dlg.fullscreen'));
+  viewer.label();
   updateNotifyButton();
   updateCounts();
   updateHistoryButton();
