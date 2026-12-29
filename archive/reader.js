@@ -56,6 +56,7 @@ const THUMB_RE = /\/(amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)\/
 const VIDEO_RE = /\.m3u8(?:[?#]|$)/i;
 
 const GLYPHS = {
+  play: '<path d="M7 4v16l13-8z"/>',
   all: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
   masonry: '<rect x="3" y="3" width="7" height="12"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="19" width="7" height="2"/><rect x="14" y="14" width="7" height="7"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 18 6-6 4 4 3-3 5 5"/>',
@@ -205,7 +206,7 @@ function sendBrowserNotification(newPosts, data) {
   try {
     if (newPosts.length === 1) {
       const labelCh = chName(first.channel) || 'Intelligence Archive';
-      const iconUrl = safeHttpsUrl(channelsMeta[first.channel]?.avatar) || '../branding/licht-kreis-mark.svg';
+      const iconUrl = mediaUrl(channelsMeta[first.channel]?.avatar) || '../branding/licht-kreis-mark.svg';
       const n = new Notification(labelCh, {
         body: plainSnippet(first.text || first.title) || tr('toast.newPostBody'),
         icon: iconUrl,
@@ -357,7 +358,7 @@ function el(tag, text, className) {
 function safeHttpsUrl(raw) {
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === 'https:' ? parsed.href : null;
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null;
   } catch {
     return null;
   }
@@ -396,17 +397,24 @@ function reducedMotion() {
 
 /* ---------- Precomputed post metadata ---------- */
 
+// Third-party media is restricted independently of user-activated links.
+function mediaUrl(raw, video = false) {
+  const url = safeHttpsUrl(raw);
+  if (!url) return null;
+  const {hostname, port, pathname} = new URL(url);
+  if (port || pathname === '/') return null;
+  return [video ? 'video.twimg.com' : 'pbs.twimg.com', 'nitter.netbub.com', 'xitter.cf'].includes(hostname) ? url : null;
+}
+
 function parseMediaItems(obj) {
-  return (obj.media || [])
-    .filter((m) => {
-      const href = safeHttpsUrl(m.url);
-      return href && new URL(href).pathname !== '/';
-    })
-    .map((m) =>
-      m.type === 'image' && THUMB_RE.test(m.url)
-        ? { ...m, type: 'video-thumbnail' }
-        : m
-    );
+  if (!Array.isArray(obj.media)) return [];
+  return obj.media.flatMap(m => {
+    if (!['image', 'video', 'video-thumbnail'].includes(m?.type)) return [];
+    const url = mediaUrl(m.url, m.type === 'video');
+    if (!url) return [];
+    const type = m.type === 'image' && THUMB_RE.test(url) ? 'video-thumbnail' : m.type;
+    return [{ ...m, type, url, poster: mediaUrl(m.poster) }];
+  });
 }
 
 function parsePoll(obj) {
@@ -503,8 +511,8 @@ function syncUrlState() {
 
 function channelAvatar(key) {
   const href =
-    safeHttpsUrl(snapshot.channels?.[key]?.avatar) ||
-    safeHttpsUrl(posts.find((p) => p.channel === key && safeHttpsUrl(p.avatar))?.avatar);
+    mediaUrl(snapshot.channels?.[key]?.avatar) ||
+    mediaUrl(posts.find((p) => p.channel === key && mediaUrl(p.avatar))?.avatar);
   if (key === 'All' || !href) return icon(key === 'All' ? 'all' : 'channel');
   const img = el('img');
   img.className = 'channel-avatar';
@@ -647,7 +655,13 @@ function videoPanel(item, post) {
     wrap.append(decorate(pip, 'video', tr('dlg.pip')));
   }
 
-  const href = safeHttpsUrl(item.url);
+  attachSource(video, item, fail);
+  return wrap;
+}
+
+function attachSource(video, item, fail, ready) {
+  const href = mediaUrl(item.url, true);
+  if (!href) return fail(tr('inline.failed'));
   if (VIDEO_RE.test(href) && !video.canPlayType('application/vnd.apple.mpegurl')) {
     loadHlsLibrary()
       .then((Hls) => {
@@ -664,13 +678,14 @@ function videoPanel(item, post) {
         });
         hls.loadSource(href);
         hls.attachMedia(video);
+        ready?.();
       })
       .catch((err) => fail(err.message));
   } else {
     video.src = href;
+    ready?.();
   }
 
-  return wrap;
 }
 
 /* ---------- Lightbox ---------- */
@@ -781,7 +796,7 @@ function renderRichPanels(obj) {
 
 function authorLine(post) {
   const wrap = el('div', '', 'author-line');
-  const avatar = safeHttpsUrl(post.avatar) || safeHttpsUrl(snapshot.channels?.[post.channel]?.avatar);
+  const avatar = mediaUrl(post.avatar) || mediaUrl(snapshot.channels?.[post.channel]?.avatar);
   if (avatar) {
     const img = el('img');
     img.src = avatar;
@@ -909,57 +924,7 @@ function openDetails(post, triggerEl = null) {
   openDialog($('detail'));
 }
 
-function createPreview(post) {
-  const wrap = el('div', '', 'media');
-  const items = post._previews;
-  const previews = items.map(m => m.type === 'video' ? m.poster : m.url)
-    .map(safeHttpsUrl).filter(Boolean);
-  if (previews.length > 1 && window.LK_TILES) {
-    // The first loaded frame sets the footprint. Swapping media never moves the grid.
-    const tile = el('div', '', 'tile-viewport');
-    tile.setAttribute('aria-hidden', 'true');
-    wrap.classList.add('gallery-preview');
-    for (const [index, url] of previews.entries()) {
-      const face = el('span', '', 'tile-face');
-      const img = el('img');
-      img.alt = '';
-      img.decoding = 'async';
-      face.hidden = index !== 0;
-      if (!index) {
-        img.loading = 'lazy';
-        img.onload = () => {
-          wrap.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
-          if (tile.isConnected) window.LK_TILES.register(tile);
-        };
-        img.onerror = () => {
-          // Fall through to the next image without mutating detail attachments.
-          const candidate = tile.querySelector('[data-preview]');
-          if (candidate) {
-            img.src = candidate.dataset.preview;
-            candidate.parentElement.remove();
-            counter.textContent = '1 / ' + tile.children.length;
-          } else {
-            wrap.replaceChildren(el('div', tr('dlg.mediaCount', { count: items.length }), 'media-placeholder'));
-          }
-        };
-        img.src = url;
-      } else {
-        img.dataset.preview = url;
-      }
-      face.append(img);
-      tile.append(face);
-    }
-    const counter = el('small', '1 / ' + previews.length);
-    counter.dataset.position = '';
-    wrap.append(tile, counter);
-  } else {
-    wrap.append(renderMediaElement(items[0], true));
-    if (items.length > 1 || post._hasVideo) {
-      wrap.append(el('small', `${post._hasVideo ? '▶ · ' : ''}${tr('dlg.mediaCount', { count: items.length })}`));
-    }
-  }
-  return wrap;
-}
+const inlineMedia = createInlineGallery();
 
 function createCard(post) {
   const cardEl = el('article', '', 'card');
@@ -974,10 +939,12 @@ function createCard(post) {
   });
 
   const stateBadge = el('span', '', 'read-state');
-  cardEl.append(stateBadge);
+  const heading = el('div', '', 'card-heading');
+  heading.append(stateBadge);
+  cardEl.append(heading);
   markCardState(cardEl, post);
 
-  if (post._previews.length) cardEl.append(createPreview(post));
+  if (post._previews.length) cardEl.append(inlineMedia.create(post, heading));
 
   const body = el('div', '', 'body');
   body.append(authorLine(post), el('div', post.date ? new Date(post.date).toLocaleString(currentLocale()) : '', 'meta'));
@@ -1116,6 +1083,7 @@ function appendCards() {
 
 function layout() {
   const gallery = $('gallery');
+  inlineMedia.reset();
   window.LK_TILES?.release(gallery);
   cardSizes?.disconnect();
   gallery.replaceChildren();
@@ -1223,6 +1191,7 @@ async function loadNextHistoryShard() {
   const sourceSnapshot = snapshot;
   btn.disabled = true;
   try {
+    if (!/^history\/(?:\d{4}-\d{2}|unknown)\.json$/.test(next.path)) throw Error('Invalid archive path');
     const res = await fetch(`${next.path}?${Date.now()}`);
     if (!res.ok) throw Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -1352,6 +1321,7 @@ function exportState() {
 async function importState(file) {
   if (!file) return;
   try {
+    if (file.size > 2 * 1024 * 1024) throw Error(tr('act.invalidBackup'));
     const data = JSON.parse(await file.text());
     if (!Array.isArray(data.saved) || !Array.isArray(data.read)) {
       throw Error(tr('act.invalidBackup'));
@@ -1725,6 +1695,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 function refreshStaticLabels() {
+  inlineMedia.label();
   $('banners').querySelector('span').textContent = tr('bn.short');
   for (const [id, glyph, key] of [
     ['saved', 'saved', 'arch.saved'],

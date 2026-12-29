@@ -58,9 +58,9 @@
     timer = null;
     active?.cancel();
   }
-  function register(tile) {
+  function register(tile, index = 0) {
     if (!observer || !tile.animate || tile.children.length < 2 || records.has(tile)) return;
-    records.set(tile, { index: 0, direction: -1 });
+    records.set(tile, { index, direction: -1 });
     if (!still()) observer.observe(tile);
   }
   function release(container) {
@@ -91,7 +91,7 @@
       if (image) {
         if (!image.hasAttribute('src')) image.src = image.dataset.preview;
         if (!image.complete) continue;
-        if (!image.naturalWidth) {
+        if (!image.naturalWidth && !tile.hasAttribute('data-inline')) {
           face.remove();
           if (next < state.index) state.index--;
           const counter = tile.parentElement.querySelector('[data-position]');
@@ -152,6 +152,7 @@
       if (commit) {
         state.index = next;
         state.direction = direction;
+        tile.dispatchEvent(new CustomEvent('lk:face', {detail:next}));
         const count = tile.parentElement.querySelector('[data-position]');
         if (count) count.textContent = (next + 1) + ' / ' + tile.children.length;
       }
@@ -173,6 +174,7 @@
   document.addEventListener('lk:dialog', () => blocked() ? stop() : schedule());
 
   document.addEventListener('DOMContentLoaded', () => {
+    for (const font of document.querySelectorAll('link[data-font]')) font.media = 'all';
     const tr = key => window.LK_I18N?.t('ui.' + key) || key;
     const trigger = document.querySelector('.appearance-trigger');
     const menu = document.createElement('div');

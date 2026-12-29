@@ -36,14 +36,35 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
         save(file, data)
 
 
+# Only publish known site assets, even when extra files exist in public folders.
+PUBLIC = re.compile(
+    r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
+    r"|ui/(?:appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
+    r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
+    r"|archive/(?:index\.html|(?:reader|planner)\.(?:css|js)|inline\.js|(?:feeds|planner)\.json"
+    r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"
+    r"|banners/(?:index\.html|boards\.(?:js|css)|schedule\.json|art/[\w-][\w.-]*\.(?:png|jpe?g|webp))))"
+)
+
+
+def copy_public(source: Path, target: Path) -> None:
+    if source.is_symlink():
+        raise ValueError(f"Refusing to publish a symlink: {source}")
+    if source.is_dir():
+        for child in source.iterdir():
+            copy_public(child, target)
+    elif PUBLIC.fullmatch(source.as_posix()):
+        (target / source).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target / source)
+
+
 def prepare(target: Path) -> None:
     target.mkdir(parents=True, exist_ok=True)
     if any(target.iterdir()):
         raise ValueError("Stage into an empty directory")
-    for filename in ("style.css", "script.js", "i18n.js", ".nojekyll"):
-        shutil.copyfile(filename, target / filename)
-    for folder in (".well-known", "archive", "branding", "ui"):
-        shutil.copytree(folder, target / folder)
+    for name in ("index.html", "style.css", "script.js", "i18n.js", ".nojekyll",
+                 ".well-known", "archive", "branding", "ui"):
+        copy_public(Path(name), target)
 
     snapshot = json.loads((target / "archive/feeds.json").read_text(encoding="utf-8"))
     link_announcements(target / "archive", snapshot)
@@ -57,7 +78,7 @@ def prepare(target: Path) -> None:
         ],
     }
     (target / "ui/latest.json").write_text(json.dumps(preview, ensure_ascii=False), encoding="utf-8")
-    index = Path("index.html").read_text(encoding="utf-8")
+    index = (target / "index.html").read_text(encoding="utf-8")
     (target / "index.html").write_text(
         index.replace('data-source="archive/feeds.json"', 'data-source="ui/latest.json"'),
         encoding="utf-8",

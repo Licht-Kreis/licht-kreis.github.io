@@ -1239,3 +1239,51 @@ body:has(dialog[open]) {
 .health-metrics strong { text-align:right }
 #health-dialog .detail-header { position:sticky; top:0; z-index:1; background:#171a23; padding:10px 0 }
 [data-theme="metro"] #health-dialog .detail-header { background:#061823 }
+
+/* Inline gallery controls stay outside the browser's video transport. */
+.feed-info { display:flex; align-items:center; gap:8px 20px; flex-wrap:wrap; margin:16px 0 }
+.feed-info #status { margin:0; flex:1 1 320px }
+#autoplay { padding:8px 12px; font:600 14px var(--sans); gap:9px }
+#autoplay i { flex-shrink:0; display:flex; align-items:center; width:34px; height:19px; border:1px solid; border-radius:14px; padding:3px }
+#autoplay i::before { content:""; width:11px; height:11px; border-radius:50%; background:currentColor; transition:transform .18s }
+#autoplay[aria-checked=true] { color:var(--gold); border-color:var(--gold) }
+#autoplay[aria-checked=true] i::before { transform:translateX(15px) }
+.card-heading { position:relative; display:grid; align-items:center }
+.card-heading .read-state, .media-summary { grid-area:1/1 }
+.card-heading .read-state { align-self:stretch }
+.media-summary { justify-self:end; max-width:65%; text-align:right; margin:5px 12px; font:12px/1.4 var(--sans); color:#f6f6f6 }
+.inline-media { isolation:isolate; width:100%; aspect-ratio:16/9; min-height:145px; max-height:360px; background:#090b0e }
+.inline-media .tile-face:not([hidden]) { display:grid; place-items:center }
+.inline-media .tile-face[hidden], .inline-media .sample-label { display:none }
+.inline-media .tile-face img { width:100%; height:100%; position:absolute }
+.inline-media .tile-face > svg { width:38px; height:38px; opacity:.55 }
+.card .inline-media.fit img, .card .inline-media.fit:hover img { object-fit:contain; transform:none }
+.card .inline-media.fit { max-height:75svh }
+#gallery .card .inline-media video { position:absolute; inset:0; height:100%; width:100%; max-height:none; object-fit:contain; z-index:2; cursor:auto }
+#gallery .card .inline-media video:fullscreen { width:100vw; height:100vh }
+.card .inline-media.playing::after { display:none }
+.card .inline-media.playing .tile-viewport { visibility:hidden }
+.archive-page .inline-control {
+  position:absolute; z-index:3; padding:0; width:38px; height:38px; top:calc(50% - 19px);
+  background:#070c15ce; border:1px solid #ffffff54; color:#fff; border-radius:8px;
+}
+.archive-page .inline-control:is(:focus-visible,:hover) { color:var(--gold); border-color:currentColor; background:#091320f2 }
+.inline-control .ui-icon { width:21px; height:21px }
+.inline-prev { left:7px }
+.inline-next { right:7px }
+.archive-page .inline-play { width:54px; height:54px; left:calc(50% - 27px); top:calc(50% - 27px); border-radius:50% }
+.inline-play .ui-icon { width:27px; height:27px; fill:currentColor; stroke-width:1 }
+.archive-page :is(.inline-stop,.inline-fit) { top:7px; right:7px }
+.inline-media.playing .inline-control { top:7px }
+.inline-media.playing .inline-next { right:auto; left:51px }
+.inline-media.playing small { top:10px; bottom:auto; left:calc(50% - 20px); right:auto; z-index:3; pointer-events:none }
+.inline-media.sampling:not(.gallery-preview) .sample-label, .inline-media .inline-error:not([hidden]) {
+  display:block; position:absolute; z-index:3; top:9px; left:8px; max-width:65%; color:white;
+  background:#0b101cda; padding:5px 8px; font:12px var(--sans); pointer-events:none
+}
+.inline-media .inline-error:not([hidden]) { top:auto; bottom:8px }
+@media (hover:hover) {
+  .card:not(:hover,:focus-within) .inline-media:not(.playing) :is(.inline-fit,.inline-prev,.inline-next) { opacity:0 }
+}
+
+.inline-media.gallery-preview:not(.playing) { touch-action:pan-y pinch-zoom }

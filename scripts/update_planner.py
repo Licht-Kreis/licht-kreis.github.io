@@ -12,9 +12,9 @@ from http.client import HTTPException
 from pathlib import Path
 
 if __package__:
-    from .update_feeds import FEEDS, load_existing_posts, now_utc, write_json_atomic
+    from .update_feeds import FEEDS, load_existing_posts, now_utc, write_json_atomic, provider_client, feed_xml
 else:
-    from update_feeds import FEEDS, load_existing_posts, now_utc, write_json_atomic
+    from update_feeds import FEEDS, load_existing_posts, now_utc, write_json_atomic, provider_client, feed_xml
 
 GAMES = {"Ananta": "ananta", "NTE": "nte", "SilverPalace": "silver-palace"}
 BACKUP = "https://allthings.how/silver-palace-codes-silverpalace1214-and-how-to-redeem-it/"
@@ -244,7 +244,7 @@ def parse_provider(html):
 
 def download(url):
     req = urllib.request.Request(url, headers={"User-Agent": "LichtKreisArchive/1.0 (+https://licht-kreis.github.io/archive/)"})
-    with urllib.request.urlopen(req, timeout=10) as response:
+    with provider_client.open(req, timeout=10) as response:
         raw = response.read(4_000_001)
     if len(raw) > 4_000_000:
         raise ValueError("Oversized provider page")
@@ -279,7 +279,7 @@ def silver_fallback(html, now):
 
 
 def code_rss(xml, url):
-    channel = ET.fromstring(xml).find("channel")
+    channel = feed_xml(xml).find("channel")
     if channel is None or channel.findtext("link") != url:
         raise ValueError("Unexpected code feed")
     records = []

@@ -83,3 +83,23 @@ python -B tests/theme_benchmark.py --software --runs 3 ../previous-version .
 ```
 
 Use identical feed snapshots for a comparison. The script reports medians from three trials at 1440 × 900 with motion paused and enabled. Each trial samples a stationary second, then schedules 60 scroll steps with requestAnimationFrame. It reports total scroll time, the 95th percentile frame interval, aggregate browser process CPU seconds, the number of backdrop blurs on laid-out elements and the number of background animations. Some CPU time can overlap work on other cores. Omit `--software` to allow Chromium's default rendering path. Browser, hardware, refresh rate and background activity all affect the results.
+
+### Inline media
+
+Use the play button on a video, or the arrows, left/right keys on a gallery control, or a horizontal swipe on a poster to change attachments. The corner control fits a cropped image inside its card. Open the text of a card for the full post, lightbox, and filmstrip. A video still means only a thumbnail is available.
+
+**Autoplay previews** is off by default. It saves one local preference (`lk-autoplay`). After the gallery settles, one video at a time plays muted for up to 15 seconds. Each video in a card gets a turn before moving on. A clip plays once per viewport visit. At least 55% of the media area must be visible for automatic playback. Pause motion, system reduced motion, and the browser's data saver suspend previews. A user can always start a full video manually. Opening a dialog, hiding the tab or rebuilding the feed releases the inline player. Automatic previews leave read status unchanged.
+
+The browser checks use a generated local test clip. Install FFmpeg with libvpx for the default check, or set `LK_TEST_MP4=1` to use libx264 with an H.264-capable browser.
+
+```bash
+python -B tests/inline_browser.py
+```
+
+### Security and publishing
+
+- Content Security Policy is set in each document. Scripts are local except for the archive's integrity-checked HLS player. The current CSS uses inline styles. Keep the script policy free of inline script and eval exceptions.
+- When adding media hosts, review both `mediaUrl` in `archive/reader.js` and the archive's media, image and connection policies. Outbound links in posts are third-party content.
+- RSS and planner downloads enforce size limits, restrict redirect destinations, and reject XML document types. Add any necessary trusted cross-host redirect to `ProviderRedirects`.
+- `scripts/prepare_site.py` publishes only listed paths and rejects symlinks. Add new assets or verification paths to `PUBLIC` before deployment. Check the staged output for new pages.
+- Keep private files out of the public repository. The staging filter only affects the Pages artifact. The update job can write archive data, while only the separate deployment job has Pages write and OIDC permissions. Review and refresh pinned action commits when upgrading.

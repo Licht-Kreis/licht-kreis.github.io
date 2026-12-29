@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 from playwright.sync_api import sync_playwright
+from browser_wait import until
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.prepare_site import prepare
@@ -46,14 +47,14 @@ def check(page, url):
             assert page.evaluate("document.documentElement.dataset.theme") == theme
             assert page.evaluate("localStorage.getItem('lk-effect')") == effect
             page.mouse.move(5, 5)
-            page.wait_for_function("""Array.from(document.querySelectorAll('.tile-face'))
+            until(page, """Array.from(document.querySelectorAll('.tile-face'))
                 .some(e=>e.getAnimations().length > 0)""")
             transforms = page.evaluate("""Array.from(document.querySelectorAll('.tile-face'))
               .flatMap(e=>e.getAnimations().flatMap(a=>a.effect.getKeyframes().map(k=>k.transform)))""")
             assert len(transforms) == 4 and all(
                 ('rotate' if effect == 'turnstile' else 'translate') in t for t in transforms
             ), transforms
-            page.wait_for_function("document.querySelectorAll('.tile-face:not([hidden])').length === 4")
+            until(page, "document.querySelectorAll('.tile-face:not([hidden])').length === 4")
             print(theme, effect, 'OK', flush=True)
 
     page.locator(".tile-bar .pause-motion").click()
@@ -61,7 +62,7 @@ def check(page, url):
     assert page.evaluate('document.documentElement.dataset.still') == 'true'
     page.locator(".tile-bar .pause-motion").click()
     page.emulate_media(reduced_motion="reduce")
-    page.wait_for_function("document.documentElement.dataset.still === 'true'")
+    until(page, "document.documentElement.dataset.still === 'true'")
     assert not page.locator('.tile-bar .pause-motion').is_visible()
     for language in ('es-419', 'ja', 'de', 'en'):
         page.select_option('.lang-switch', language)
@@ -83,7 +84,7 @@ def check(page, url):
     page.mouse.move(2, 2)
     gallery = page.locator('.card:has(.gallery-preview)').first
     gallery.scroll_into_view_if_needed()
-    page.wait_for_function("""document.querySelector('.gallery-preview [data-position]')
+    until(page, """document.querySelector('.gallery-preview [data-position]')
         .textContent.startsWith('2 /')""", timeout=12000)
     assert page.evaluate("""() => {
         const cards = Array.from(document.querySelectorAll('.card'), c=>c.getBoundingClientRect());
@@ -101,7 +102,7 @@ def check(page, url):
     page.locator('#close').click()
     page.wait_for_selector('#detail', state='hidden')
     page.evaluate("scrollTo({top:document.body.scrollHeight,behavior:'instant'})")
-    page.wait_for_function("document.querySelectorAll('.card').length >= 40")
+    until(page, "document.querySelectorAll('.card').length >= 40")
     page.evaluate("window.originalCard=document.querySelector('.card')")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("originalCard===document.querySelector('.card')")
@@ -142,7 +143,7 @@ def main():
                 {"id": str(i), "channel": "Ananta", "text": f"Gallery {i}",
                  "link": f"https://x.com/Ananta_EN/status/{i + 1}",
                  "rss_provider": "https://xitter.cf/",
-                 "media": [{"type": "image", "url": f"https://example.org/{n}.jpg"}
+                 "media": [{"type": "image", "url": f"https://pbs.twimg.com/media/{n}.jpg"}
                            for n in range(3 if i == 0 else 1)]}
                 for i in range(44)
             ]

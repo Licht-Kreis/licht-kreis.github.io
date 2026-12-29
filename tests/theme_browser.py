@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from browser_wait import until
 from planner_browser import Quiet, prepare
 
 
@@ -45,11 +46,11 @@ def check(browser, base):
             assert page.get_attribute("html", "data-theme") == theme
             assert page.evaluate("""() => ![...document.querySelectorAll('body *')].some(
                 n => getComputedStyle(n).backdropFilter?.includes('blur('))""")
-            page.wait_for_function("""document.querySelector('.ambient')
+            until(page, """document.querySelector('.ambient')
                 .getAnimations({subtree:true}).length === 1""")
             if path == "archive/":
                 page.click("#health")
-                page.wait_for_function("""document.querySelector('.ambient')
+                until(page, """document.querySelector('.ambient')
                     .getAnimations({subtree:true})[0]?.playState === 'paused'""")
                 page.keyboard.press("Escape")
                 page.wait_for_selector("#health-dialog", state="hidden")
@@ -66,17 +67,17 @@ def check(browser, base):
             page.click(".appearance-trigger")
             page.click("#appearance .pause-motion")
             page.keyboard.press("Escape")
-            page.wait_for_function("""document.querySelector('.ambient')
+            until(page, """document.querySelector('.ambient')
                 .getAnimations({subtree:true}).length === 1""")
             if path == "":
                 page.mouse.move(1, 1)
-                page.wait_for_function("""[...document.querySelectorAll('.tile-face')]
+                until(page, """[...document.querySelectorAll('.tile-face')]
                     .some(el => el.getAnimations().length > 0)""")
             page.emulate_media(reduced_motion="reduce")
-            page.wait_for_function("document.documentElement.dataset.still === 'true'")
-            page.wait_for_function("document.getAnimations().length === 0")
+            until(page, "document.documentElement.dataset.still === 'true'")
+            until(page, "document.getAnimations().length === 0")
             page.emulate_media(reduced_motion="no-preference")
-            page.wait_for_function("document.documentElement.dataset.still === 'false'")
+            until(page, "document.documentElement.dataset.still === 'false'")
         print(f"{theme}: defaults, saved theme, motion, blur and width checks passed", flush=True)
     assert not failures, failures
 

@@ -209,19 +209,22 @@
   // entry. The description always retains the precise time shown in the agenda.
   function exportEvent(row) {
     const utc = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-    const escape = str => str.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n');
+    const escape = str => str.replace(/[\\,;]/g, '\\$&').replace(/\r\n?|\n/g, '\\n');
     const allDay = row.start.length === 10 || row.end.length === 10;
     const event = timing(row);
     const start = allDay ? ';VALUE=DATE:' + event.first.replaceAll('-', '') : ':' + utc(event.start);
+    const source = safeHttpsUrl(row.url);
+    const uid = (source ? new URL(source).pathname.split('/').pop() : row.game).replace(/[^\w.-]/g, '_');
+    const link = /^\d{1,22}$/.test(row.archiveId) ? new URL('?post=' + row.archiveId, location.href).href : source;
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Licht Kreis//Archive//EN', 'BEGIN:VEVENT',
-      'UID:' + row.url.split('/').pop() + '-' + (allDay ? event.first : utc(event.start)) + '@licht-kreis.github.io',
+      'UID:' + uid + '-' + (allDay ? event.first : utc(event.start)) + '@licht-kreis.github.io',
       'DTSTAMP:' + utc(new Date()), 'DTSTART' + start];
     if (allDay) {
       event.end.setDate(event.end.getDate() + 1);
       lines.push('DTEND;VALUE=DATE:' + dayKey(event.end).replaceAll('-', ''));
     } else if (event.end > event.start) lines.push('DTEND:' + utc(event.end));
     lines.push('SUMMARY:' + escape(chName(row.game) + ' · ' + row.title),
-      'DESCRIPTION:' + escape(event.when), 'URL:' + escape(row.archiveId ? new URL('?post=' + row.archiveId, location.href).href : row.url), 'END:VEVENT', 'END:VCALENDAR');
+      'DESCRIPTION:' + escape(event.when), ...(link ? ['URL:' + escape(link)] : []), 'END:VEVENT', 'END:VCALENDAR');
     const encoder = new TextEncoder();
     const content = lines.map(line => {
       let size = 0, out = '';

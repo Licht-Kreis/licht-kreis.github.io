@@ -33,7 +33,7 @@ THUMB_RE = re.compile(
     r"/(?:amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb)/"
 )
 VIDEO_RE = re.compile(r"\.(?:mp4|webm|m3u8)(?:[?&#]|$)", re.IGNORECASE)
-STATUS_RE = re.compile(r"/([^/]+)/status/(\d+)")
+STATUS_RE = re.compile(r"/([A-Za-z0-9_]{1,32})/status/([0-9]{1,22})(?:/|$)")
 
 MAX_RESPONSE_BYTES = 8_000_000
 MAX_TOTAL_POSTS = 1200
@@ -43,12 +43,43 @@ def now_utc() -> datetime.datetime:
     return datetime.datetime.now(datetime.timezone.utc)
 
 
+class ProviderRedirects(urllib.request.HTTPRedirectHandler):
+    """Keep HTTP redirects within the selected provider family."""
+    families = (
+        {"xitter.cf", "nitter.gq", "xitter.gq", "teapaw.org", "teapawt.net", "teapawt.org"},
+        {"prydwen.gg", "www.prydwen.gg"},
+        {"gachafans.com", "www.gachafans.com"},
+    )
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        old, new = urlparse(req.full_url), urlparse(newurl)
+        related = old.hostname == new.hostname or any(
+            old.hostname in group and new.hostname in group for group in self.families
+        )
+        if (not related or new.scheme != "https" or new.username is not None
+                or (new.port or 443) != (old.port or 443)):
+            raise ValueError("Provider redirected outside its HTTPS origins")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+provider_client = urllib.request.build_opener(ProviderRedirects())
+
+
+class FeedTree(ET.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ValueError("Feed document types are unsupported")
+
+
+def feed_xml(raw):
+    return ET.fromstring(raw, parser=ET.XMLParser(target=FeedTree()))
+
+
 def fetch_url(url: str, timeout: int = 12) -> bytes:
     request = urllib.request.Request(
         url,
         headers={"User-Agent": "LichtKreisArchive/4.0", "Accept": "*/*"},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with provider_client.open(request, timeout=timeout) as response:
         data = response.read(MAX_RESPONSE_BYTES + 1)
     if len(data) > MAX_RESPONSE_BYTES:
         raise ValueError("Response too large")
@@ -67,7 +98,7 @@ def providers() -> list[str]:
         if (
             parsed.scheme == "https"
             and parsed.hostname
-            and not parsed.username
+            and parsed.username is None
             and not parsed.query
             and not parsed.fragment
         ):
@@ -82,7 +113,7 @@ def safe_url(raw: str | None, base: str = BASE_PROVIDER) -> str | None:
         return None
     joined = urljoin(base, raw.strip())
     parsed = urlparse(joined)
-    return joined if parsed.scheme == "https" and parsed.hostname else None
+    return joined if parsed.scheme == "https" and parsed.hostname and parsed.username is None else None
 
 
 def normalize_media(
@@ -217,7 +248,7 @@ def post_key(post: dict) -> tuple[str, str]:
 
 
 def parse_feed(channel_name: str, raw: bytes, base: str = BASE_PROVIDER) -> list[dict]:
-    root = ET.fromstring(raw)
+    root = feed_xml(raw)
     items: list[dict] = []
     for item in root.findall("./channel/item"):
         link = item.findtext("link", "")
@@ -453,7 +484,7 @@ def post_month(post: dict) -> str:
 
 def fetch_channel(channel_name: str, handle: str, base: str) -> tuple[list[dict], str | None]:
     raw = fetch_url(f"{base}{handle}/rss", timeout=25)
-    root = ET.fromstring(raw)
+    root = feed_xml(raw)
     avatar_item = normalize_media(root.findtext("./channel/image/url"), base=base)
     avatar_url = (
         avatar_item["url"]
@@ -474,7 +505,8 @@ def load_existing_posts() -> tuple[dict, list[dict]]:
         raise ValueError("Invalid archive snapshot")
     all_posts = list(snapshot["posts"])
     expected = {entry["path"]: entry["count"] for entry in snapshot.get("archive_months", [])}
-    shards = sorted(HISTORY_DIR.glob("*.json"))
+    shards = sorted(path for path in HISTORY_DIR.glob("*.json")
+                    if re.fullmatch(r"(?:\d{4}-\d{2}|unknown)\.json", path.name))
     missing = expected.keys() - {f"history/{path.name}" for path in shards}
     if missing:
         raise FileNotFoundError(f"Missing archive shards: {sorted(missing)}")
@@ -635,7 +667,7 @@ def main() -> None:
 
     if HISTORY_DIR.exists():
         for existing in HISTORY_DIR.glob("*.json"):
-            if existing.name not in active_shard_files:
+            if re.fullmatch(r"(?:\d{4}-\d{2}|unknown)\.json", existing.name) and existing.name not in active_shard_files:
                 existing.unlink()
 
     print(
