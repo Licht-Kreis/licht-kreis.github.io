@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" data-theme="metro">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://s4.anilist.co https://s3.anilist.co https://s.anilist.co; connect-src https://graphql.anilist.co; media-src 'none'; worker-src 'none'">
+  <style>@view-transition { navigation: auto }</style>
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="../ui/appearance.js?v=sky1"></script>
+  <script src="../ui/ambient.js?v=library1" defer></script>
+  <meta name="theme-color" content="#001922">
+  <meta name="description" content="Reisbyfe’s public anime and manga lists.">
+  <link rel="canonical" href="https://licht-kreis.github.io/library/">
+  <meta property="og:title" content="Anime &amp; manga library — Licht Kreis">
+  <meta property="og:description" content="Reisbyfe’s public anime and manga lists.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://licht-kreis.github.io/library/">
+  <meta property="og:image" content="https://licht-kreis.github.io/branding/og-preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Anime &amp; manga library — Licht Kreis">
+  <meta name="twitter:description" content="Reisbyfe’s public anime and manga lists.">
+  <meta name="twitter:image" content="https://licht-kreis.github.io/branding/og-preview.jpg">
+  <title>Anime &amp; manga library — Licht Kreis</title>
+  <link rel="icon" href="../branding/licht-kreis-mark.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" data-font>
+  <link rel="stylesheet" href="../style.css?v=library1">
+  <link rel="stylesheet" href="../archive/reader.css?v=sky1">
+  <link rel="stylesheet" href="../ui/appearance.css?v=sky2">
+  <link rel="stylesheet" href="library.css?v=1">
+</head>
+<body class="archive-page media-library" data-title-key="lib.document">
+  <div class="ambient" aria-hidden="true"></div>
+
+  <header class="archive-header">
+    <a href="../" aria-label="Licht Kreis"><img src="../branding/licht-kreis-mark.svg" alt=""> <span data-i18n="arch.return">LICHT KREIS / RETURN</span></a>
+    <div class="archive-header-right"><span data-i18n="lib.nav">LIBRARY</span><div class="preferences">
+      <button class="appearance-trigger" type="button" aria-expanded="false" aria-controls="appearance" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c3 0 1-3 1-4.5S14 14 16 14h1a4 4 0 0 0 4-4c0-4-5-7-9-7Z"/><path d="M7 13h.2M9 8.5h.2M14 7h.2M17 10h.2" stroke-width="2.7"/></svg>
+        <span data-i18n="ui.appearance">Appearance</span>
+      </button>
+      <select class="lang-switch" aria-label="Language" hidden></select>
+    </div></div>
+  </header>
+
+  <main id="library-main">
+    <section class="library-hero">
+      <div class="library-intro">
+        <p class="eyebrow"><span class="eyebrow-line"></span><span data-i18n="lib.eyebrow">PERSONAL COLLECTION · PUBLIC RECORD</span></p>
+        <h1 data-i18n="lib.heading">Anime &amp; manga library</h1>
+        <p class="library-description" data-i18n="lib.description">The stories I have watched, read and kept for another day.</p>
+        <div class="library-profile">
+          <a href="https://anilist.co/user/Reisbyfe/" target="_blank" rel="noreferrer" class="profile-link"><img src="../branding/icons/anilist.svg" width="36" height="36" alt=""><span><strong>Reisbyfe</strong><small data-i18n="lib.profile">View AniList profile</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+          <button id="library-refresh" type="button" class="library-button" aria-describedby="sync-text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-6V5m0 6h-6"/></svg><span data-i18n="lib.refresh">Refresh</span></button>
+        </div>
+        <div id="library-sync" class="library-sync" role="status" aria-live="polite" data-state="loading"><span class="sync-dot"></span><span id="sync-text" data-i18n="lib.loading">Loading public lists…</span></div>
+      </div>
+      <div id="library-spotlight" class="library-spotlight" hidden></div>
+    </section>
+    <div id="library-stats" class="library-stats" aria-label="Library statistics" data-i18n-attr="aria-label:lib.stats" hidden></div>
+
+    <section class="library-browser" aria-labelledby="collection-heading">
+      <div class="collection-heading">
+        <h2 id="collection-heading" data-i18n="lib.collection">Collection</h2>
+        <div class="library-views" role="group" aria-label="Layout" data-i18n-attr="aria-label:lib.layout">
+          <button type="button" class="library-button" data-view="gallery" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg><span data-i18n="lib.gallery">Gallery</span></button>
+          <button type="button" class="library-button" data-view="list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h1M3 12h1M3 19h1"/></svg><span data-i18n="lib.list">List</span></button>
+        </div>
+      </div>
+      <div class="library-types" role="group" aria-label="Media type" data-i18n-attr="aria-label:lib.type">
+        <button data-type="ANIME" aria-pressed="true" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="1"/><path d="M8 21h8M10 8l5 3-5 3z"/></svg><span data-i18n="lib.anime">Anime</span><span data-count="ANIME">—</span></button>
+        <button data-type="MANGA" aria-pressed="false" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h7a2 2 0 0 1 2 2v15a5 5 0 0 0-4-2H3zm9 2a2 2 0 0 1 2-2h7v15h-5a5 5 0 0 0-4 2"/></svg><span data-i18n="lib.manga">Manga</span><span data-count="MANGA">—</span></button>
+      </div>
+      <div id="library-filters" role="group" aria-label="List status" data-i18n-attr="aria-label:lib.status"></div>
+      <div class="library-toolbar">
+        <label class="library-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><input id="library-search" type="search" placeholder="Search titles…" data-i18n-attr="placeholder:lib.search,aria-label:lib.search" aria-label="Search titles"></label>
+        <label><span data-i18n="lib.genre">Genre</span><select id="library-genre"><option value="" data-i18n="lib.all">All</option></select></label>
+        <label><span data-i18n="lib.sort">Sort</span><select id="library-sort"><option value="recent" data-i18n="lib.recent">Recently updated</option><option value="score" data-i18n="lib.rating">My score</option><option value="title" data-i18n="lib.alphabetical">Title A–Z</option><option value="year" data-i18n="lib.year">Release year</option></select></label>
+        <label><span data-i18n="lib.titleLanguage">Titles</span><select id="library-title-language"><option value="romaji">Romaji</option><option value="english" data-i18n="lib.english">English</option><option value="native" data-i18n="lib.native">Original</option></select></label>
+      </div>
+      <p id="library-result" class="library-result" role="status" aria-live="polite"></p>
+      <div id="library-grid" class="library-grid" aria-busy="true"></div>
+      <div id="library-empty" class="library-empty" hidden></div>
+      <div class="library-pagination"><button id="library-more" type="button" class="library-button" hidden><span data-i18n="lib.more">Show more</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+      <noscript><p><a href="https://anilist.co/user/Reisbyfe/">View the collection on AniList</a>. JavaScript is required for the live library.</p></noscript>
+      <footer class="library-source"><span data-i18n="lib.source">Public data from AniList. Updates while this page is visible. Private entries and adult media are excluded.</span><a href="https://anilist.co/user/Reisbyfe/" target="_blank" rel="noreferrer">AniList ↗</a></footer>
+    </section>
+  </main>
+  <dialog id="library-detail" aria-labelledby="detail-title">
+    <div class="library-detail-inner">
+      <button id="library-close" type="button" class="library-button detail-close" data-i18n-attr="aria-label:lib.close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span data-i18n="lib.close">Close</span></button>
+      <div id="library-detail-content"></div>
+    </div>
+  </dialog>
+  <script src="../i18n.js?v=library1" defer></script>
+  <script src="../ui/card-motion.js?v=regions1" defer></script>
+  <script src="library.js?v=1" defer></script>
+</body>
+</html>

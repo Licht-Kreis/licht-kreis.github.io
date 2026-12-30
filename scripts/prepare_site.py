@@ -60,6 +60,7 @@ def link_announcements(archive: Path, snapshot: dict) -> None:
 PUBLIC = re.compile(
     r"(?:\.well-known/atproto-did|\.nojekyll|index\.html|style\.css|(?:script|i18n)\.js"
     r"|ui/(?:ambient\.js|card-motion\.js|appearance\.(?:js|css)|(?:dial|ribbon)\.svg)"
+    r"|library/(?:index\.html|library\.(?:css|js))"
     r"|branding/(?:icons/)?[\w-][\w.-]*\.(?:webp|png|jpe?g|svg|ico)"
     r"|archive/(?:index\.html|(?:reader|planner|viewer|inbox)\.(?:css|js)|(?:inline|post-motion)\.js|(?:feeds|planner)\.json"
     r"|history/(?:\d{4}-\d{2}|unknown)\.json|icons/[\w-]+\.(?:png|jpe?g|webp)"
@@ -83,7 +84,7 @@ def prepare(target: Path) -> None:
     if any(target.iterdir()):
         raise ValueError("Stage into an empty directory")
     for name in ("index.html", "style.css", "script.js", "i18n.js", ".nojekyll",
-                 ".well-known", "archive", "branding", "ui"):
+                 ".well-known", "archive", "branding", "ui", "library"):
         copy_public(Path(name), target)
 
     snapshot = json.loads((target / "archive/feeds.json").read_text(encoding="utf-8"))

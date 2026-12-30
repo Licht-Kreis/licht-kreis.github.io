@@ -508,3 +508,12 @@ h1 em, h2 em { font-style: normal; color: var(--gold) }
   html[data-still=false] #home a:active :is(img,svg) { transform:scale(.9) }
 }
 html[data-still=true] #home :is(.shortcut,.discover,.archive-links a) { transform:none }
+
+/* A dedicated entry to the media library, without fetching AniList on the home page. */
+#home .archive-links .library-shortcut { flex:1 0 100%; grid-column:1/-1; justify-content:flex-start; gap:10px }
+#home .library-shortcut .library-arrow { margin-left:auto; color:var(--gold) }
+@media (min-width:781px) and (max-width:1280px) {
+  .topbar { padding-inline:3%; gap:14px }
+  .topbar .main-nav { gap:clamp(9px,1.1vw,19px) }
+  .topbar .nav-link { font-size:clamp(13px,1.2vw,16px) }
+}

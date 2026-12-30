@@ -15,6 +15,10 @@ class PublicSiteTests(unittest.TestCase):
             root = Path(path)
             prepare(root)
             self.assertTrue((root / "archive/inline.js").is_file())
+            for asset in ("index.html", "library.js", "library.css"):
+                self.assertTrue((root / "library" / asset).is_file())
+            for asset in ("library/profile.json", "library/.env", "library/debug.html"):
+                self.assertIsNone(PUBLIC.fullmatch(asset))
             self.assertTrue((root / ".well-known/atproto-did").is_file())
             for name in ("archive/debug.html", "archive/history/notes.json", "ui/.env",
                          "branding/private.key", ".well-known/unlisted", "archive/backup.js"):
@@ -43,7 +47,7 @@ class PublicSiteTests(unittest.TestCase):
                 self.assertTrue((root / asset).is_file())
 
     def test_page_policies(self):
-        for name in ("index.html", "archive/index.html", "archive/banners/index.html"):
+        for name in ("index.html", "archive/index.html", "archive/banners/index.html", "library/index.html"):
             html = Path(name).read_text(encoding="utf8")
             self.assertLess(html.index("Content-Security-Policy"), html.index("<script"))
             scripts = re.search(r'script-src ([^;]+)', html)[1]

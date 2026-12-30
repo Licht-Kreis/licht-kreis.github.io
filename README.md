@@ -131,3 +131,42 @@ python -B tests/viewer_browser.py
 - RSS and planner downloads enforce size limits, restrict redirect destinations, and reject XML document types. Add any necessary trusted cross-host redirect to `ProviderRedirects`.
 - `scripts/prepare_site.py` publishes only listed paths and rejects symlinks. Add new assets or verification paths to `PUBLIC` before deployment. Check the staged output for new pages.
 - Keep private files out of the public repository. The staging filter only affects the Pages artifact. The update job can write archive data, while only the separate deployment job has Pages write and OIDC permissions. Review and refresh pinned action commits when upgrading.
+
+### Anime and manga library
+
+Open `/library/` from the home navigation or shortcut. The read-only page uses the
+official AniList GraphQL API for public profile **Reisbyfe** (user ID 6906173). No
+AniList token, MAL account, GitHub secret, user account or scheduled workflow is
+needed. A normal visit loads the anime and manga collections, following the
+collection chunk cursor, and deduplicates media listed in several groups.
+
+The library has gallery and compact list layouts, status counts, title search,
+genre filters, sorting, title language preference, score/progress summaries,
+a latest-update live tile, and individual media details. The shared theme,
+motion and language settings apply to it. Additional layout and title
+preferences are saved locally; list data is held only in page memory. The
+statistics describe the displayed public collection, exclude private and adult
+entries, and sum recorded episode/chapter progress rather than repeat-adjusted
+lifetime consumption. Notes are never requested. Titles and genres are rendered
+as text. Images are restricted to known AniList CDN hosts and the page links
+back to AniList. No media files or account data are archived by the updater.
+
+Refreshing is allowed once a minute after a successful load. Automatic refresh
+runs about every 15 minutes while the tab is visible, and checks again on
+return. A rate limit pauses requests for at least 15 minutes, or longer when
+the server exposes a greater Retry-After value. Connection failures back off
+and stop automatic retries after repeated failures. Explicit access errors
+clear the in-memory data and stop automatic refreshes. A prior successful
+collection otherwise stays visible with its last successful refresh time until
+the page is closed or refreshed. If AniList is unavailable, use the profile
+link. Do not configure a proxy to evade upstream access or rate limits.
+
+The page is part of the public-file allowlist; the existing Pages workflow
+publishes it with the rest of the website. Check its official API usage terms
+before expanding the integration beyond personal, complementary public display:
+https://docs.anilist.co/guide/terms-of-use.
+
+Run the deterministic browser tests with Playwright/Chromium installed using
+`python -B tests/library_browser.py`. External calls are mocked in this test,
+including multi-chunk results, private/adult entries, hostile strings and images,
+rate limits and permission errors.

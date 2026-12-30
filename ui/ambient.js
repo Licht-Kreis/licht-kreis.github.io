@@ -138,7 +138,9 @@
     '.archive-links','.identity-section','.identity-grid','#communities','.community-grid',
     '.elsewhere','.section-heading','#gallery','.toolbar','.discovery','.dashboard-actions',
     '.feed-info','.pagination-actions','.board-intro','.board-bar','#results','.board-grid',
-    '.board-controls','.reset-grid','.pending-games'
+    '.board-controls','.reset-grid','.pending-games',
+    '.library-hero','.library-intro','.library-browser','.library-grid','.library-types',
+    '#library-filters','.library-toolbar','.collection-heading','.library-pagination'
   ].join(',');
   const cursor = {x:0, y:0, active:false, amount:0, tx:0, ty:0};
   let press, pulse, marker, flash, hoverFrame = 0;
