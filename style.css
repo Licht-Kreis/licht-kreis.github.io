@@ -211,7 +211,8 @@ h1 em, h2 em { font-style: normal; color: var(--gold) }
 .shortcut .alternate::before { content: ""; position: absolute; inset: 0; background: #050a2180 }
 .tile-title { position: relative; font-weight: 650; font-size: clamp(19px, 1.6vw, 24px); letter-spacing: -.025em; line-height: 1.2; overflow-wrap: anywhere }
 .tile-title small { display: block; font-size: 14px; letter-spacing: 0; font-weight: 450; margin-top: 6px; color: #e0e1eb }
-.services img { margin-right: 13px; height: 18px; width: 18px }
+.tile-title .services { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px }
+.services img { flex: none; height: 18px; width: 18px }
 .transmissions .alternate { align-items: center }
 .transmissions .alternate small:first-child { color: #ffdc96; margin-bottom: 8px; padding-right: 15px }
 #latest-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4 }
@@ -351,7 +352,8 @@ h1 em, h2 em { font-style: normal; color: var(--gold) }
 @media (max-width: 520px) {
   .nav-link { overflow-wrap: anywhere }
   .nav-link::after { left: 0; bottom: 0; height: 2px }
-  .services img { margin-right: 7px; width: 16px }
+  .tile-title .services { gap: 7px }
+  .services img { width: 16px }
   .eyebrow { font-size: 10px }
   .hero__meta .gold-rule { min-width: 12px }
   .card-footer { letter-spacing: 0 }
