@@ -30,7 +30,7 @@ python3 -u scripts/update_feeds.py
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LK_RSS_FALLBACKS` | `https://xitter.cf/` | Comma-separated HTTPS fallback Nitter/Xitter instances (up to 3 providers total including `nitter.netbub.com`). |
+| `LK_RSS_FALLBACKS` | empty | Optional Actions repository variable for up to two comma-separated HTTPS RSS mirrors after `https://ruf.st/`. Netbub and Teapaw aliases are excluded. Successful feeds honor RSS TTL between runs. |
 | `LK_ENRICH_LIMIT` | `12` | Max posts enriched per run (clamped to `0..30`). |
 | `LK_HOT_LIMIT` | `250` | Number of most recent posts kept in `archive/feeds.json`; older posts (up to 1,200 total) are sharded into `archive/history/YYYY-MM.json`. |
 

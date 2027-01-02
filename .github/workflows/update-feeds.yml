@@ -47,6 +47,7 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
           LK_ENRICH_LIMIT: "12"
+          LK_RSS_FALLBACKS: ${{ vars.LK_RSS_FALLBACKS }}
           LK_HOT_LIMIT: "250"
         run: |
           echo "=== Repository revision ==="

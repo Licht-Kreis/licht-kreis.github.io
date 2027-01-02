@@ -25,7 +25,7 @@ FEEDS = {
     "SilverPalace": "SilverPalace_EN",
     "BurnNorBlaze": "BurnNorBlaze_EN"
 }
-BASE_PROVIDER = "https://nitter.netbub.com/"
+BASE_PROVIDER = "https://ruf.st/"
 ARCHIVE_PATH = pathlib.Path("archive/feeds.json")
 HISTORY_DIR = pathlib.Path("archive/history")
 
@@ -45,8 +45,9 @@ def now_utc() -> datetime.datetime:
 
 class ProviderRedirects(urllib.request.HTTPRedirectHandler):
     """Keep HTTP redirects within the selected provider family."""
+    teapaw = {"xitter.cf", "nitter.gq", "xitter.gq", "teapaw.org", "teapawt.net", "teapawt.org"}
     families = (
-        {"xitter.cf", "nitter.gq", "xitter.gq", "teapaw.org", "teapawt.net", "teapawt.org"},
+        teapaw,
         {"prydwen.gg", "www.prydwen.gg"},
         {"gachafans.com", "www.gachafans.com"},
     )
@@ -87,7 +88,7 @@ def fetch_url(url: str, timeout: int = 12) -> bytes:
 
 
 def providers() -> list[str]:
-    fallbacks = os.getenv("LK_RSS_FALLBACKS", "https://xitter.cf/").split(",")
+    fallbacks = os.getenv("LK_RSS_FALLBACKS", "").split(",")
     candidates = [BASE_PROVIDER, *fallbacks]
     cleaned: list[str] = []
     for raw in candidates:
@@ -98,6 +99,8 @@ def providers() -> list[str]:
         if (
             parsed.scheme == "https"
             and parsed.hostname
+            and parsed.hostname not in ProviderRedirects.teapaw
+            and parsed.hostname != "nitter.netbub.com"
             and parsed.username is None
             and not parsed.query
             and not parsed.fragment
@@ -127,6 +130,7 @@ def normalize_media(
         return None
     parsed = urlparse(url)
     provider_hosts = {urlparse(b).hostname for b in providers()}
+    provider_hosts.update({"nitter.netbub.com", "xitter.cf", "nitter.mizuki.st"})
     if parsed.hostname in provider_hosts and parsed.path.startswith("/pic/"):
         raw = unquote(parsed.path[5:])
         if raw.startswith("https://"):
@@ -255,6 +259,10 @@ def parse_feed(channel_name: str, raw: bytes, base: str = BASE_PROVIDER) -> list
         title = item.findtext("title", "")
         guid = item.findtext("guid") or link or title
         author, tweet_id = parse_identity(link)
+        if not tweet_id:
+            continue
+        # Some instances advertise an insecure legacy origin in the XML.
+        link = f"{base}{author}/status/{tweet_id}"
 
         parser = ContentParser(base)
         parser.feed(item.findtext("description", ""))
@@ -482,16 +490,29 @@ def post_month(post: dict) -> str:
     return datetime.datetime.fromtimestamp(ts, datetime.timezone.utc).strftime("%Y-%m")
 
 
-def fetch_channel(channel_name: str, handle: str, base: str) -> tuple[list[dict], str | None]:
+class NonFeedResponse(ValueError):
+    """A provider served an interstitial instead of RSS."""
+
+
+def fetch_channel(channel_name: str, handle: str, base: str) -> tuple[list[dict], str | None, int]:
     raw = fetch_url(f"{base}{handle}/rss", timeout=25)
+    if re.search(br"<(?:!doctype\s+html|html)\b", raw[:1024], re.I) and b"<rss" not in raw[:1024]:
+        raise NonFeedResponse("HTML returned instead of RSS")
     root = feed_xml(raw)
+    if root.tag != "rss" or root.find("channel") is None:
+        raise NonFeedResponse("Expected RSS channel")
+    title = root.findtext("./channel/title") or ""
+    if " / @" in title and title.rsplit(" / @", 1)[1].strip().lower() != handle.lower():
+        raise ValueError("Wrong RSS account")
+    ttl = (root.findtext("./channel/ttl") or "").strip()
+    minutes = min(1440, int(ttl)) if re.fullmatch(r"[0-9]{1,6}", ttl) else 0
     avatar_item = normalize_media(root.findtext("./channel/image/url"), base=base)
     avatar_url = (
         avatar_item["url"]
         if avatar_item and urlparse(avatar_item["url"]).hostname == "pbs.twimg.com"
         else None
     )
-    return parse_feed(channel_name, raw, base), avatar_url
+    return parse_feed(channel_name, raw, base), avatar_url, minutes * 60
 
 
 def load_existing_posts() -> tuple[dict, list[dict]]:
@@ -545,9 +566,16 @@ def main() -> None:
     last_request = 0.0
 
     active_providers = providers()
+    hosts = {urlparse(base).hostname for base in active_providers}
     for channel_name, handle in FEEDS.items():
         ch_health = health.setdefault(channel_name, {})
         provider_stats = ch_health.setdefault("providers", {})
+        for stale in provider_stats.keys() - hosts:
+            del provider_stats[stale]
+        if (ch_health.get("status") == "ok" and ch_health.get("provider") in active_providers
+                and ch_health.get("next_check", 0) > now_utc().timestamp()):
+            print(f"{channel_name} cached within RSS TTL")
+            continue
         failures: list[str] = []
         ch_health["last_attempt"] = now_utc().isoformat()
         ch_health["status"] = "unavailable"
@@ -572,7 +600,7 @@ def main() -> None:
                     time.sleep(3 - elapsed)
                 last_request = time.monotonic()
                 try:
-                    parsed, avatar = fetch_channel(channel_name, handle, base)
+                    parsed, avatar, ttl = fetch_channel(channel_name, handle, base)
                     if avatar:
                         channels.setdefault(channel_name, {})["avatar"] = avatar
                     for p in parsed:
@@ -587,6 +615,7 @@ def main() -> None:
                         status="ok",
                         last_success=now_iso,
                         provider=base,
+                        next_check=now_utc().timestamp() + ttl,
                         error=None,
                     )
                     print(f"{channel_name} {base} {len(parsed)} posts")
@@ -599,7 +628,10 @@ def main() -> None:
                     p_stat.update(status="error", error=msg)
                     failures.append(f"{host}: {msg}")
                     print(f"{channel_name} {base} {msg}")
-                    if isinstance(err, urllib.error.HTTPError) and err.code in (403, 429):
+                    if isinstance(err, NonFeedResponse):
+                        cooldowns[base] = now_utc().timestamp() + 6 * 3600
+                        break
+                    if isinstance(err, urllib.error.HTTPError) and err.code in (401, 403, 429):
                         cooldowns[base] = now_utc().timestamp() + retry_delay(err)
                         break
                     transient = isinstance(err, (TimeoutError, urllib.error.URLError)) and (
@@ -670,9 +702,12 @@ def main() -> None:
             if re.fullmatch(r"(?:\d{4}-\d{2}|unknown)\.json", existing.name) and existing.name not in active_shard_files:
                 existing.unlink()
 
+    cached = sum(health[name]["status"] == "ok" for name in FEEDS) - success_count
+    if errors:
+        print(f"::warning::{len(errors)} RSS feeds unavailable. Retaining archived posts.")
     print(
         f"Archive 4.0: {len(items)} total ({len(hot_posts)} hot, {len(cold_posts)} sharded), "
-        f"{len(pending)} eligible for enrichment, {success_count}/{len(FEEDS)} feeds successful"
+        f"{len(pending)} eligible for enrichment, {success_count + cached}/{len(FEEDS)} feeds available ({success_count} refreshed, {cached} cached within TTL)"
     )
 
     now_ts = now_utc().timestamp()
